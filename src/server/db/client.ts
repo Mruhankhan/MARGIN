@@ -1,5 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema";
 import { seedDemo } from "./seed";
@@ -24,7 +25,9 @@ const globalForDb = globalThis as unknown as { __meridianDb?: Db };
 function resolvePath(): string {
   const configured = process.env.MERIDIAN_DB_PATH;
   if (configured) return configured;
-  const dir = path.join(process.cwd(), "data");
+  // Serverless hosts such as Vercel only allow writes under the temp directory.
+  // There the database is per instance and is re-seeded on every cold start.
+  const dir = process.env.VERCEL ? os.tmpdir() : path.join(process.cwd(), "data");
   fs.mkdirSync(dir, { recursive: true });
   return path.join(dir, "meridian.db");
 }
