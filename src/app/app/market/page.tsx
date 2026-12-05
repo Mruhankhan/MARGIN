@@ -10,7 +10,7 @@ export const metadata = { title: "Market Intelligence" };
 
 export default async function MarketPage() {
   const ctx = await requireCtx();
-  const m = marketIntelligence(ctx);
+  const m = await marketIntelligence(ctx);
   const byItem = new Map<string, typeof m.quotes>();
   for (const q of m.quotes) byItem.set(q.item, [...(byItem.get(q.item) ?? []), q]);
   return (

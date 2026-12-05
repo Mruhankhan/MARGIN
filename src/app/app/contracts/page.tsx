@@ -13,8 +13,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   const ctx = await requireCtx();
   const { expiring } = await searchParams;
   const days = expiring ? Number(expiring) || 90 : null;
-  const rows = listContracts(ctx, days ? { expiringWithin: days } : {});
-  const milestones = upcomingMilestones(ctx, 120);
+  const rows = await listContracts(ctx, days ? { expiringWithin: days } : {});
+  const milestones = await upcomingMilestones(ctx, 120);
   return (
     <>
       <PageHeader

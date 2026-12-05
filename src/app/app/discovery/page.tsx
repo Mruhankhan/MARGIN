@@ -27,14 +27,14 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
     maxMoq: n(sp.maxMoq),
     minScore: n(sp.minScore),
   };
-  const results = listSuppliers(ctx, filters).filter((s) => s.status !== "suspended");
-  const opts = supplierFilterOptions(ctx);
+  const results = (await listSuppliers(ctx, filters)).filter((s) => s.status !== "suspended");
+  const opts = await supplierFilterOptions(ctx);
   const shortlist = (sp.shortlist ?? "").split(",").filter(Boolean);
   const compareIds = [...new Set([...(sp.compare ? sp.compare.split(",") : []), ...shortlist])].filter(Boolean).slice(0, 4);
-  const all = compareIds.length ? listSuppliers(ctx) : [];
+  const all = compareIds.length ? (await listSuppliers(ctx)) : [];
   const compared = compareIds.map((id) => all.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => Boolean(s));
-  const scores = Object.fromEntries(compared.map((s) => [s.id, supplierScore(ctx, s.id)]));
-  const openEvents = listEvents(ctx).filter((e) => ["draft", "rfq_issued", "collecting"].includes(e.status));
+  const scores = Object.fromEntries(await Promise.all(compared.map(async (s) => [s.id, await supplierScore(ctx, s.id)] as const)));
+  const openEvents = (await listEvents(ctx)).filter((e) => ["draft", "rfq_issued", "collecting"].includes(e.status));
   const active = Object.entries(sp).some(([k, v]) => v && !["shortlist", "compare"].includes(k));
 
   return (

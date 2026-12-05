@@ -10,8 +10,8 @@ export const metadata = { title: "Suppliers" };
 
 export default async function SuppliersPage() {
   const ctx = await requireCtx();
-  const rows = listSuppliers(ctx);
-  const opts = supplierFilterOptions(ctx);
+  const rows = await listSuppliers(ctx);
+  const opts = await supplierFilterOptions(ctx);
   return (
     <>
       <PageHeader

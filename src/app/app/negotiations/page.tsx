@@ -13,7 +13,7 @@ const MODE_LABEL: Record<string, string> = { copilot: "Copilot", assisted: "Assi
 
 export default async function NegotiationsPage() {
   const ctx = await requireCtx();
-  const rows = listNegotiations(ctx);
+  const rows = await listNegotiations(ctx);
   return (
     <>
       <PageHeader

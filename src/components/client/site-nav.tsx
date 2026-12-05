@@ -39,8 +39,8 @@ export function SiteNav() {
           <Link href="/login" className="btn btn-ghost site-hide-sm">
             Sign In
           </Link>
-          <Link href="/demo" className="btn btn-primary">
-            Request a Demo
+          <Link href="/signup" className="btn btn-primary">
+            Get started
           </Link>
           <button type="button" className="btn btn-ghost btn-icon site-menu" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <Icon name={open ? "x" : "menu"} />

@@ -34,8 +34,8 @@ export interface PolicyView extends OrgPolicy {
 }
 
 /** Policy is always read from the database, never from model output or supplier content. */
-export function getPolicy(orgId: string): PolicyView {
-  const row = db().get<PolicyRow & { emergency_stop: number; updated_by_name: string | null }>(
+export async function getPolicy(orgId: string): Promise<PolicyView> {
+  const row = await db().get<PolicyRow & { emergency_stop: number; updated_by_name: string | null }>(
     `SELECT p.*, o.emergency_stop, u.name AS updated_by_name FROM organization_policies p
      JOIN organizations o ON o.id = p.org_id LEFT JOIN users u ON u.id = p.updated_by WHERE p.org_id = ?`,
     [orgId],
@@ -80,13 +80,13 @@ export const PolicyInput = z.object({
 export type PolicyInputT = z.infer<typeof PolicyInput>;
 
 /** Only humans with policies.manage can change policy. Agents have no code path here. */
-export function updatePolicy(ctx: Ctx, input: unknown): PolicyView {
+export async function updatePolicy(ctx: Ctx, input: unknown): Promise<PolicyView> {
   assertCan(ctx, "policies.manage");
   const parsed = PolicyInput.safeParse(input);
   if (!parsed.success) throw new ValidationError(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
   const p = parsed.data;
-  const before = getPolicy(ctx.orgId);
-  db().run(
+  const before = await getPolicy(ctx.orgId);
+  await db().run(
     `UPDATE organization_policies SET ai_authority_level=?, max_unit_price=?, max_total_purchase=?, max_contract_value=?, max_contract_months=?,
        permitted_payment_terms=?, approved_suppliers_only=?, required_certifications=?, prohibited_clauses=?, approval_threshold=?, allowed_channels=?,
        delegated_max_rounds=?, scoring_weights=?, version = version + 1, updated_at=?, updated_by=? WHERE org_id=?`,
@@ -97,13 +97,13 @@ export function updatePolicy(ctx: Ctx, input: unknown): PolicyView {
     ],
   );
   const changed = (Object.keys(p) as (keyof PolicyInputT)[]).filter((k) => JSON.stringify((before as unknown as Record<string, unknown>)[k]) !== JSON.stringify(p[k]));
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "policy.updated", entityType: "policy", entityId: ctx.orgId, authorization: "permission:policies.manage", result: "success", detail: { changed } });
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "policy.updated", entityType: "policy", entityId: ctx.orgId, authorization: "permission:policies.manage", result: "success", detail: { changed } });
   return getPolicy(ctx.orgId);
 }
 
-export function setEmergencyStop(ctx: Ctx, on: boolean) {
+export async function setEmergencyStop(ctx: Ctx, on: boolean) {
   assertCan(ctx, "policies.manage");
-  db().run("UPDATE organizations SET emergency_stop = ?, emergency_stop_by = ?, emergency_stop_at = ? WHERE id = ?", [on ? 1 : 0, ctx.userId, new Date().toISOString(), ctx.orgId]);
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: on ? "emergency_stop.activated" : "emergency_stop.released", entityType: "organization", entityId: ctx.orgId, authorization: "permission:policies.manage", result: "success" });
-  notify(ctx.orgId, { severity: on ? "critical" : "info", title: on ? "Emergency stop activated" : "Emergency stop released", body: `${ctx.name} ${on ? "halted all AI actions except research" : "resumed AI actions within policy"}.`, link: "/app/policies" });
+  await db().run("UPDATE organizations SET emergency_stop = ?, emergency_stop_by = ?, emergency_stop_at = ? WHERE id = ?", [on ? 1 : 0, ctx.userId, new Date().toISOString(), ctx.orgId]);
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: on ? "emergency_stop.activated" : "emergency_stop.released", entityType: "organization", entityId: ctx.orgId, authorization: "permission:policies.manage", result: "success" });
+  await notify(ctx.orgId, { severity: on ? "critical" : "info", title: on ? "Emergency stop activated" : "Emergency stop released", body: `${ctx.name} ${on ? "halted all AI actions except research" : "resumed AI actions within policy"}.`, link: "/app/policies" });
 }

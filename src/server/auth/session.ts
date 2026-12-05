@@ -1,84 +1,121 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cache } from "react";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { randomBytes } from "node:crypto";
 import { db } from "@/server/db/client";
+import { isProduction } from "@/server/config";
+import { randomToken, sha256 } from "@/server/security/crypto";
 import { ctxForUser, type Ctx } from "@/server/services/context";
-import { recordAudit } from "@/server/services/audit";
-import { verifyPassword } from "./password";
 
-export const SESSION_COOKIE = "meridian_session";
-const SESSION_DAYS = 7;
+/**
+ * Sessions. The cookie holds a random 256-bit token; the database stores only its
+ * SHA-256 hash, so a database read is not enough to hijack a session. A new token is
+ * issued at every sign-in (no session fixation). Sessions expire after 7 days without
+ * use and 30 days after sign-in at the latest. The membership is re-checked on every
+ * request, so suspending or removing a member takes effect immediately.
+ */
+export const SESSION_COOKIE = isProduction() ? "__Host-margin_session" : "margin_session";
+const IDLE_MS = 7 * 86_400_000;
+const ABSOLUTE_MS = 30 * 86_400_000;
+const TOUCH_MS = 60 * 60_000;
 
-const attempts = new Map<string, number[]>();
-function throttle(key: string) {
+export interface Account {
+  id: string;
+  email: string;
+  name: string;
+  pictureUrl: string | null;
+}
+
+export interface Session {
+  id: string;
+  account: Account;
+  /** The active organization membership, or null if the account has none selected. */
+  ctx: Ctx | null;
+}
+
+const cookieOptions = (expires: Date) => ({ httpOnly: true, secure: isProduction(), sameSite: "lax" as const, path: "/", expires });
+
+/** Creates a session for a signed-in account and sets the cookie. Call from a route handler or server action. */
+export async function createSession(accountId: string, membership: { userId: string; orgId: string } | null): Promise<void> {
+  const token = randomToken();
   const now = Date.now();
-  const recent = (attempts.get(key) ?? []).filter((t) => now - t < 15 * 60_000);
-  if (recent.length >= 8) throw new Error("Too many sign-in attempts. Wait 15 minutes and try again.");
-  recent.push(now);
-  attempts.set(key, recent);
+  const absolute = new Date(now + ABSOLUTE_MS);
+  const ua = (await headers()).get("user-agent")?.slice(0, 300) ?? null;
+  await db().run(
+    "INSERT INTO sessions (id, account_id, user_id, org_id, expires_at, absolute_expires_at, last_seen_at, user_agent, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    [sha256(token), accountId, membership?.userId ?? null, membership?.orgId ?? null, new Date(now + IDLE_MS).toISOString(), absolute.toISOString(), new Date(now).toISOString(), ua, new Date(now).toISOString()],
+  );
+  (await cookies()).set(SESSION_COOKIE, token, cookieOptions(absolute));
+  // Opportunistic cleanup of expired sessions.
+  await db().run("DELETE FROM sessions WHERE absolute_expires_at < ? OR expires_at < ?", [new Date(now).toISOString(), new Date(now).toISOString()]);
 }
 
-export async function signIn(email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const normalized = email.trim().toLowerCase();
-  try {
-    throttle(normalized);
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
+/** The current session, validated against the database. Memoized per request. */
+export const getSession = cache(async (): Promise<Session | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token || token.length > 100) return null;
+  const id = sha256(token);
+  const row = await db().get<{ id: string; user_id: string | null; expires_at: string; absolute_expires_at: string; last_seen_at: string; account_id: string; email: string; name: string; picture_url: string | null; disabled_at: string | null }>(
+    `SELECT s.id, s.user_id, s.expires_at, s.absolute_expires_at, s.last_seen_at, a.id AS account_id, a.email, a.name, a.picture_url, a.disabled_at
+     FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.id = ?`,
+    [id],
+  );
+  const now = Date.now();
+  if (!row || row.disabled_at || new Date(row.expires_at).getTime() < now || new Date(row.absolute_expires_at).getTime() < now) {
+    if (row) await db().run("DELETE FROM sessions WHERE id = ?", [id]);
+    return null;
   }
-  const user = db().get<{ id: string; org_id: string; password_hash: string }>("SELECT id, org_id, password_hash FROM users WHERE email = ?", [normalized]);
-  if (!user || !verifyPassword(password, user.password_hash)) return { ok: false, error: "Email or password is incorrect." };
-  const id = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
-  db().run("INSERT INTO sessions (id, user_id, org_id, expires_at, created_at) VALUES (?,?,?,?,?)", [id, user.id, user.org_id, expires.toISOString(), new Date().toISOString()]);
-  const jar = await cookies();
-  jar.set(SESSION_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
-  const ctx = ctxForUser(user.id)!;
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "auth.signed_in", authorization: "password", result: "success" });
-  return { ok: true };
-}
-
-export async function signOut() {
-  const jar = await cookies();
-  const id = jar.get(SESSION_COOKIE)?.value;
-  if (id) db().run("DELETE FROM sessions WHERE id = ?", [id]);
-  jar.delete(SESSION_COOKIE);
-}
+  if (now - new Date(row.last_seen_at).getTime() > TOUCH_MS) {
+    await db().run("UPDATE sessions SET last_seen_at = ?, expires_at = LEAST(?::timestamptz, absolute_expires_at) WHERE id = ?", [new Date(now).toISOString(), new Date(now + IDLE_MS).toISOString(), id]);
+  }
+  const ctx = row.user_id ? await ctxForUser(row.user_id) : null;
+  if (ctx && ctx.accountId !== row.account_id) return null;
+  return { id, account: { id: row.account_id, email: row.email, name: row.name, pictureUrl: row.picture_url }, ctx };
+});
 
 export async function getCtx(): Promise<Ctx | null> {
-  const jar = await cookies();
-  const id = jar.get(SESSION_COOKIE)?.value;
-  if (!id) return null;
-  const s = db().get<{ user_id: string; expires_at: string }>("SELECT user_id, expires_at FROM sessions WHERE id = ?", [id]);
-  if (!s || new Date(s.expires_at) < new Date()) return null;
-  return ctxForUser(s.user_id);
+  return (await getSession())?.ctx ?? null;
 }
 
 /** Use in server components and actions inside /app. */
 export async function requireCtx(): Promise<Ctx> {
-  const ctx = await getCtx();
-  if (!ctx) redirect("/login");
+  const s = await getSession();
+  if (!s) redirect("/login?error=session_expired");
+  if (!s.ctx) redirect("/select-organization");
+  return s.ctx;
+}
+
+export async function requireSession(): Promise<Session> {
+  const s = await getSession();
+  if (!s) redirect("/login?error=session_expired");
+  return s;
+}
+
+export async function signOut(): Promise<void> {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) await db().run("DELETE FROM sessions WHERE id = ?", [sha256(token)]);
+  jar.delete(SESSION_COOKIE);
+}
+
+/** Points the current session at another of the account's active memberships. */
+export async function selectMembership(session: Session, userId: string): Promise<Ctx> {
+  const ctx = await ctxForUser(userId);
+  if (!ctx || ctx.accountId !== session.account.id) throw new Error("You are not an active member of that organization.");
+  await db().run("UPDATE sessions SET user_id = ?, org_id = ? WHERE id = ?", [ctx.userId, ctx.orgId, session.id]);
   return ctx;
 }
 
-/**
- * Demo workspace only: switch to another fictional user in the same demo
- * organization, so segregation of duties can be exercised without passwords.
- */
-export async function switchDemoUser(current: Ctx, userId: string) {
-  if (!current.isDemoOrg) throw new Error("User switching is only available in the demonstration workspace.");
-  const target = ctxForUser(userId);
-  if (!target || target.orgId !== current.orgId) throw new Error("That user is not in this workspace.");
-  const jar = await cookies();
-  const old = jar.get(SESSION_COOKIE)?.value;
-  if (old) db().run("DELETE FROM sessions WHERE id = ?", [old]);
-  const id = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
-  db().run("INSERT INTO sessions (id, user_id, org_id, expires_at, created_at) VALUES (?,?,?,?,?)", [id, target.userId, target.orgId, expires.toISOString(), new Date().toISOString()]);
-  jar.set(SESSION_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
-  recordAudit({ orgId: current.orgId, actor: { type: "user", ctx: current }, action: "auth.switched_demo_user", entityType: "user", entityId: target.userId, authorization: "demo workspace", result: "success" });
+/** Active memberships of an account, for the organization switcher. */
+export function membershipsFor(accountId: string) {
+  return db().all<{ user_id: string; org_id: string; org_name: string; role: string }>(
+    `SELECT u.id AS user_id, o.id AS org_id, o.name AS org_name, u.role FROM users u JOIN organizations o ON o.id = u.org_id
+     WHERE u.account_id = ? AND u.status = 'active' ORDER BY o.name`,
+    [accountId],
+  );
 }
 
-export function demoUsers(orgId: string) {
-  return db().all<{ id: string; name: string; title: string | null; role: string; approval_limit: number }>("SELECT id, name, title, role, approval_limit FROM users WHERE org_id = ? ORDER BY name", [orgId]);
+/** Ends every session that uses a membership (after suspension or removal). */
+export async function endSessionsForMembership(userId: string): Promise<void> {
+  await db().run("UPDATE sessions SET user_id = NULL, org_id = NULL WHERE user_id = ?", [userId]);
 }

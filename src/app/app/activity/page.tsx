@@ -14,9 +14,9 @@ export const metadata = { title: "AI Activity" };
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const ctx = await requireCtx();
   const { view = "runs" } = await searchParams;
-  const runs = listAgentRuns(ctx, 50);
+  const runs = await listAgentRuns(ctx, 50);
   const canAudit = can(ctx, "audit.read");
-  const audit = canAudit ? listAudit(ctx, { limit: 500 }) : [];
+  const audit = canAudit ? (await listAudit(ctx, { limit: 500 })) : [];
 
   return (
     <>

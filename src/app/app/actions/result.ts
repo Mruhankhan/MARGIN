@@ -3,6 +3,9 @@ import { revalidatePath } from "next/cache";
 import { requireCtx } from "@/server/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError, type Ctx } from "@/server/services/context";
 import { InvalidTransitionError } from "@/server/domain/negotiation";
+import { RateLimitError } from "@/server/security/rate-limit";
+import { InvitationError } from "@/server/services/members";
+import { log } from "@/server/log";
 
 export interface ActionResult {
   ok: boolean;
@@ -26,11 +29,11 @@ export async function run(fn: (ctx: Ctx) => Out | Promise<Out>, revalidate: stri
     if (typeof out === "string") return { ok: true, message: out };
     return { ok: true, ...(out ?? {}) };
   } catch (err) {
-    if (err instanceof ForbiddenError || err instanceof ValidationError || err instanceof NotFoundError || err instanceof InvalidTransitionError) {
+    if (err instanceof ForbiddenError || err instanceof ValidationError || err instanceof NotFoundError || err instanceof InvalidTransitionError || err instanceof RateLimitError || err instanceof InvitationError) {
       return { ok: false, error: err.message };
     }
-    console.error("[meridian] action failed", err);
-    return { ok: false, error: "Something went wrong on the server. Nothing was changed; try again." };
+    log.error("server action failed", err, { orgId: ctx.orgId, userId: ctx.userId });
+    return { ok: false, error: "Something went wrong on the server. Try again; if it keeps happening, contact your administrator." };
   }
 }
 

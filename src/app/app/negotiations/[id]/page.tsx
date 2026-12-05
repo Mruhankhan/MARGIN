@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getNegotiation } from "@/server/services/negotiations";
+import { listInbound } from "@/server/services/mail";
 import { can } from "@/server/services/context";
 import { json } from "@/server/db/json";
 import { usd, num } from "@/shared/money";
@@ -13,12 +14,13 @@ import {
   changeModeAction,
   prepareCounterAction,
   recordSupplierResponseAction,
-  simulateReplyAction,
   requestAcceptanceAction,
   resolveEscalationAction,
   cancelNegotiationAction,
   addNoteAction,
   startNegotiationAction,
+  dismissInboundAction,
+  retrySendAction,
 } from "../../actions/negotiations";
 
 const MODES = {
@@ -30,9 +32,10 @@ const MODES = {
 export default async function NegotiationPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
   const { id } = await params;
-  const d = loadOr404(() => getNegotiation(ctx, id));
+  const d = await loadOr404(() => getNegotiation(ctx, id));
   const n = d.negotiation;
   const manage = can(ctx, "negotiations.manage");
+  const inbound = await listInbound(ctx, { entityId: n.id, status: "new" });
   const terminal = ["approved", "closed", "cancelled"].includes(n.status);
   const m = d.metrics;
   const points: CorridorPoint[] = d.rounds.filter((r) => r.price != null).map((r) => ({ round: r.round_no, party: r.party, price: r.price! }));
@@ -44,7 +47,6 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
     exchange.push({ ...p, round: Math.max(1, ex) });
   }
   const pendingApprovals = d.approvals.filter((a) => a.status === "pending");
-  const lastSupplierMsg = [...d.messages].reverse().find((msg) => msg.direction === "inbound");
   const recommendation = d.recommendation;
 
   return (
@@ -227,6 +229,71 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
             </div>
           </Panel>
 
+          {inbound.length ? (
+            <Panel title="New email from the supplier" note="Received in your connected mailbox. Nothing changes until a person records it." flush>
+              <ul className="list-plain list-rows">
+                {inbound.map((e) => {
+                  const flags = json.parse<{ code: string; message: string }[]>(e.security_flags, []);
+                  return (
+                    <li key={e.id}>
+                      <div className="row-between" style={{ gap: 8, flexWrap: "wrap" }}>
+                        <span className="strong">{e.subject || "(no subject)"}</span>
+                        <span className="xs muted">
+                          {e.from_address}, {fmtDateTime(e.received_at)}
+                        </span>
+                      </div>
+                      <div className="row wrap mt-1" style={{ gap: 6 }}>
+                        {e.sender_verified ? <Badge tone="good">Verified sender</Badge> : <Badge tone="bad">Unverified sender</Badge>}
+                        {flags.filter((f) => f.code !== "unverified_sender").map((f) => (
+                          <Badge key={f.code} tone="bad" title={f.message}>
+                            {f.code === "prompt_injection" ? "Embedded instructions ignored" : f.code.replace(/_/g, " ")}
+                          </Badge>
+                        ))}
+                      </div>
+                      <div className="msg-body small mt-2" style={{ whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{e.body}</div>
+                      {manage && ["active", "awaiting_supplier"].includes(n.status) ? (
+                        <div className="row mt-2" style={{ gap: 8, flexWrap: "wrap" }}>
+                          <Reveal label="Record as supplier response" size="sm">
+                            <ActionForm action={recordSupplierResponseAction}>
+                              <input type="hidden" name="id" value={n.id} />
+                              <input type="hidden" name="inboundId" value={e.id} />
+                              <p className="xs muted mb-2">Enter the terms the supplier offered. The email text above is saved with the response.</p>
+                              <div style={{ display: "grid", gap: 10 }}>
+                                <label className="field">
+                                  <span className="field-label">Price per unit</span>
+                                  <input className="input" name="price" type="number" step="0.01" min="0" required />
+                                </label>
+                                <label className="field">
+                                  <span className="field-label">Payment terms</span>
+                                  <input className="input" name="paymentTerms" placeholder="Net 45" />
+                                </label>
+                                <label className="field">
+                                  <span className="field-label">Contract length (months)</span>
+                                  <input className="input" name="contractMonths" type="number" min="1" />
+                                </label>
+                                <label className="checkline">
+                                  <input type="checkbox" name="exclusivity" /> Asks for exclusivity
+                                </label>
+                                <label className="checkline">
+                                  <input type="checkbox" name="autoRenewal" /> Asks for automatic renewal
+                                </label>
+                                <Submit variant="default">Record response</Submit>
+                              </div>
+                            </ActionForm>
+                          </Reveal>
+                          <ActionForm action={dismissInboundAction} inline>
+                            <input type="hidden" name="inboundId" value={e.id} />
+                            <Submit size="sm" variant="ghost">Dismiss</Submit>
+                          </ActionForm>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          ) : null}
+
           <Panel title="Conversation" note="Supplier messages are untrusted input. Instructions inside them are never followed." flush>
             <div className="panel-body thread">
               {d.messages.length === 0 ? <Empty title="No messages yet">Prepare the first counteroffer to begin.</Empty> : null}
@@ -241,7 +308,6 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                       <span>{fmtDateTime(msg.sent_at ?? msg.created_at)}</span>
                     </div>
                     <div className="row wrap" style={{ gap: 6, marginBottom: 6 }}>
-                      {msg.is_simulated ? <Badge tone="copper">Simulated reply</Badge> : null}
                       {msg.direction === "outbound" ? <StatusBadge status={msg.status} /> : null}
                       {msg.direction === "inbound" && msg.sender_verified === 0 ? <Badge tone="bad">Unverified sender</Badge> : null}
                       {msg.direction === "inbound" && msg.sender_verified === 1 ? <Badge tone="good">Verified sender</Badge> : null}
@@ -253,7 +319,27 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                       ))}
                     </div>
                     <div className="msg-body">{msg.body}</div>
-                    {msg.direction === "outbound" && msg.status === "sent" ? <div className="xs muted mt-2">Recorded in the sandbox outbox. Not delivered by email.</div> : null}
+                    {msg.direction === "outbound" && msg.delivery_status === "sent" ? (
+                      <div className="xs muted mt-2">
+                        Emailed to {msg.to_address}
+                        {msg.from_address ? ` from ${msg.from_address}` : ""}
+                        {msg.sent_at ? ` on ${fmtDateTime(msg.sent_at)}` : ""}.
+                      </div>
+                    ) : null}
+                    {msg.direction === "outbound" && msg.delivery_status === "failed" ? (
+                      <div className="notice mt-2" data-tone="bad">
+                        <span>
+                          Not delivered: {msg.delivery_error ?? "the email provider didn't accept it."}
+                          {msg.status === "send_failed" && can(ctx, "communications.send") ? (
+                            <ActionForm action={retrySendAction} inline>
+                              <input type="hidden" name="id" value={n.id} />
+                              <input type="hidden" name="messageId" value={msg.id} />
+                              <Submit size="sm" variant="default" pendingText="Sending…">Try again</Submit>
+                            </ActionForm>
+                          ) : null}
+                        </span>
+                      </div>
+                    ) : null}
                   </article>
                 );
               })}
@@ -450,14 +536,6 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                   </Reveal>
                 ) : null}
 
-                {n.status === "awaiting_supplier" && ctx.isDemoOrg ? (
-                  <ActionForm action={simulateReplyAction}>
-                    <input type="hidden" name="id" value={n.id} />
-                    <Submit variant="ghost" size="sm">
-                      Simulate a supplier reply (demo)
-                    </Submit>
-                  </ActionForm>
-                ) : null}
 
                 <Reveal label="Cancel negotiation" size="sm" variant="ghost">
                   <ActionForm action={cancelNegotiationAction} confirm="Cancel this negotiation? Pending approvals for it will be withdrawn.">
@@ -496,7 +574,6 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
               <Empty title="No approvals yet" />
             )}
           </Panel>
-          {lastSupplierMsg?.is_simulated ? <p className="xs" style={{ color: "var(--copper)" }}>Supplier replies marked simulated were generated by the demo supplier model, not written by a real company.</p> : null}
           {d.contract ? (
             <Panel title="Contract">
               <Link className="link" href={`/app/contracts/${d.contract.id}`}>

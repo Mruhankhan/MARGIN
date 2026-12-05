@@ -13,7 +13,7 @@ const STATUSES = ["submitted", "sourcing", "negotiating", "awarded", "closed", "
 
 export default async function RequestsPage() {
   const ctx = await requireCtx();
-  const rows = listRequests(ctx);
+  const rows = await listRequests(ctx);
   const canCreate = can(ctx, "requests.create");
   return (
     <>

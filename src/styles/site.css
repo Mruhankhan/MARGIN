@@ -575,7 +575,7 @@
   }
 }
 
-/* Auth & demo pages */
+/* Sign-in, onboarding and invitation pages */
 .auth {
   min-height: 100vh;
   display: grid;
@@ -605,12 +605,43 @@
     display: none;
   }
 }
-.acct {
+/* Google sign-in button, following Google's branding guidelines (white, logo left, Roboto-like weight). */
+.gbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   width: 100%;
-  display: grid;
-  gap: 2px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #747775;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 15px/1 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.gbtn:hover {
+  background: #f8f9fa;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3);
+}
+.gbtn:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.gbtn[aria-disabled="true"] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.choice {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   text-align: left;
-  padding: 8px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
@@ -618,12 +649,16 @@
   font: inherit;
   cursor: pointer;
 }
-.acct:hover {
+.choice:hover {
   border-color: var(--line-strong);
 }
-.acct[aria-pressed="true"] {
-  border-color: var(--forest);
-  box-shadow: inset 3px 0 0 var(--forest);
+.auth-steps {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 10px;
+  color: #c9ccc6;
+  max-width: 40ch;
 }
 .auth-side h2 {
   font-family: var(--font-display);

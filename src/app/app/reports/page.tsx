@@ -8,7 +8,7 @@ export const metadata = { title: "Reports" };
 
 export default async function ReportsPage() {
   const ctx = await requireCtx();
-  const r = spendReport(ctx);
+  const r = await spendReport(ctx);
   const months = r.byMonth.map((m) => ({ label: new Date(m.label + "-01T00:00:00Z").toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }), value: m.spend }));
   return (
     <>

@@ -1,14 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["mammoth", "unpdf"],
+  // Loaded by Node at runtime rather than bundled: database drivers and document parsers.
+  serverExternalPackages: ["mammoth", "unpdf", "pg", "@electric-sql/pglite"],
   poweredByHeader: false,
-  webpack(config, { isServer }) {
-    if (isServer) {
-      // node:sqlite is a Node built-in that webpack does not list yet.
-      config.externals = [...(config.externals ?? []), { "node:sqlite": "commonjs node:sqlite" }];
-    }
-    return config;
-  },
+  // Document uploads go through server actions; the service enforces a 4 MB file limit.
+  experimental: { serverActions: { bodySizeLimit: "5mb" } },
 };
 export default nextConfig;

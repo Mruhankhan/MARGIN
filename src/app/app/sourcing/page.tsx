@@ -9,7 +9,7 @@ export const metadata = { title: "Sourcing Events" };
 
 export default async function SourcingPage() {
   const ctx = await requireCtx();
-  const rows = listEvents(ctx);
+  const rows = await listEvents(ctx);
   return (
     <>
       <PageHeader

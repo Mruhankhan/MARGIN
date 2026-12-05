@@ -11,7 +11,7 @@ export const metadata = { title: "Notifications" };
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   const ctx = await requireCtx();
   const { filter = "all" } = await searchParams;
-  const all = listNotifications(ctx, "all");
+  const all = await listNotifications(ctx, "all");
   const items = filter === "unread" ? all.filter((n) => !n.read_at) : all;
   const unread = all.filter((n) => !n.read_at).length;
   return (

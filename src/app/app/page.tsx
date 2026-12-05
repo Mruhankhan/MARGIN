@@ -5,6 +5,7 @@ import { listApprovals } from "@/server/services/approvals";
 import { listNegotiations } from "@/server/services/negotiations";
 import { listOpportunities } from "@/server/services/intelligence";
 import { getPolicy } from "@/server/services/policies";
+import { getOrganization, setupProgress } from "@/server/services/organizations";
 import { AUTHORITY_LEVELS } from "@/server/domain/policy";
 import { usd } from "@/shared/money";
 import { fmtDate, relative } from "@/shared/dates";
@@ -16,12 +17,15 @@ export const metadata = { title: "Command Center" };
 
 export default async function CommandCenterPage() {
   const ctx = await requireCtx();
-  const cc = commandCenter(ctx);
-  const policy = getPolicy(ctx.orgId);
-  const approvals = listApprovals(ctx, "pending").slice(0, 5);
-  const escalated = listNegotiations(ctx, { status: "escalated" });
-  const active = listNegotiations(ctx, { status: "open" }).slice(0, 5);
-  const opps = listOpportunities(ctx, { status: "new" }).slice(0, 4);
+  const cc = await commandCenter(ctx);
+  const policy = await getPolicy(ctx.orgId);
+  const org = await getOrganization(ctx);
+  const progress = org.onboarding_completed_at ? null : await setupProgress(ctx);
+  const left = progress ? Object.values(progress).filter((v) => !v).length : 0;
+  const approvals = (await listApprovals(ctx, "pending")).slice(0, 5);
+  const escalated = await listNegotiations(ctx, { status: "escalated" });
+  const active = (await listNegotiations(ctx, { status: "open" })).slice(0, 5);
+  const opps = (await listOpportunities(ctx, { status: "new" })).slice(0, 4);
   const m = cc.metrics;
   const months = cc.monthly.map((r) => ({ label: new Date(r.month + "-01T00:00:00Z").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }), value: r.spend }));
 
@@ -43,6 +47,15 @@ export default async function CommandCenterPage() {
         <div className="mb-4">
           <Notice tone="bad" title="Emergency stop is active">
             AI agents can research and analyze, but cannot send messages or move anything toward a commitment. <Link className="link" href="/app/policies">Release it in Policies</Link>.
+          </Notice>
+        </div>
+      ) : null}
+
+      {progress && left ? (
+        <div className="mb-4">
+          <Notice tone="info" title={`${left} setup step${left === 1 ? "" : "s"} left`}>
+            {!progress.supplierAdded ? "Add your first supplier" : !progress.requestCreated ? "Create your first purchase request" : "Finish setting up approvals, people and email"} to start working in Margin.{" "}
+            <Link className="link" href="/app/setup">Open Getting started</Link>.
           </Notice>
         </div>
       ) : null}

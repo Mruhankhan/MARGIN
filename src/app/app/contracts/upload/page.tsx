@@ -21,10 +21,10 @@ export default async function UploadContractPage() {
       </>
     );
   }
-  const suppliers = listSuppliers(ctx);
+  const suppliers = await listSuppliers(ctx);
   return (
     <>
-      <PageHeader title="Upload contract" crumbs={crumbs} sub="PDF, DOCX or TXT up to 10 MB. Margin extracts the text, splits it into clauses and checks each one against your policy." />
+      <PageHeader title="Upload contract" crumbs={crumbs} sub="PDF, DOCX or TXT up to 4 MB. The original file is kept with the contract. Margin extracts the text, splits it into clauses and checks each one against your policy." />
       <Panel>
         <ActionForm action={uploadContractAction}>
           <div className="form-grid">

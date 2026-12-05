@@ -44,13 +44,13 @@ export function SiteFooter() {
                 <Link href="/login">Sign in</Link>
               </li>
               <li>
-                <Link href="/demo">Request a demo</Link>
+                <Link href="/signup">Create a workspace</Link>
               </li>
             </ul>
           </div>
         </div>
         <p className="xs mt-6" style={{ color: "var(--ink-3)" }}>
-          Companies, people and figures shown on this site and in the demonstration workspace are fictional and for illustration only. © {new Date().getFullYear()} Margin.
+          Companies and figures in the product previews on this site are illustrative examples. © {new Date().getFullYear()} Margin.
         </p>
       </div>
     </footer>

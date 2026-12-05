@@ -24,9 +24,9 @@ export default async function NewRequestPage() {
       </>
     );
   }
-  const opts = supplierFilterOptions(ctx);
-  const depts = [...new Set([...DEPARTMENTS, ...db().all<{ d: string }>("SELECT DISTINCT department d FROM purchase_orders WHERE org_id = ?", [ctx.orgId]).map((r) => r.d)])].sort();
-  const policy = getPolicy(ctx.orgId);
+  const opts = await supplierFilterOptions(ctx);
+  const depts = [...new Set([...DEPARTMENTS, ...(await db().all<{ d: string }>("SELECT DISTINCT department d FROM purchase_orders WHERE org_id = ?", [ctx.orgId])).map((r) => r.d)])].sort();
+  const policy = await getPolicy(ctx.orgId);
   const certs = [...new Set([...opts.certifications, ...policy.requiredCertifications])].sort();
   return (
     <>
@@ -102,9 +102,14 @@ export default async function NewRequestPage() {
                 <input className="input" name="deliveryLocation" placeholder="Plant 2, Dock B" />
               </label>
               <label className="field">
+                <span className="field-label">Estimated unit price (USD)</span>
+                <input className="input" name="estimatedUnitPrice" type="number" min="0" step="any" inputMode="decimal" />
+                <span className="field-hint">Your best estimate. With the quantity, it decides who has to approve the request. Never shared with suppliers.</span>
+              </label>
+              <label className="field">
                 <span className="field-label">Budget (total, USD)</span>
                 <input className="input" name="budgetTotal" type="number" min="0" step="any" inputMode="decimal" />
-                <span className="field-hint">Used to flag proposals over budget. Never shared with suppliers.</span>
+                <span className="field-hint">Optional. If set, it is used for approval routing instead of the estimate, and proposals over it are flagged. Never shared with suppliers.</span>
               </label>
               <label className="field">
                 <span className="field-label">Maximum lead time (days)</span>

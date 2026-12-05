@@ -1,7 +1,7 @@
 /**
- * Role-based access control. Roles and their permissions are defined in code
- * (reviewable in pull requests) and mirrored into the `roles`/`role_permissions`
- * tables at seed time for reporting. Checks always run on the server.
+ * Role-based access control. Roles and their permissions are defined in code,
+ * so changes are reviewed in pull requests. Checks always run on the server;
+ * the interface only hides what a role cannot do.
  */
 export const PERMISSIONS = {
   "suppliers.read": "View suppliers and supplier intelligence",
@@ -16,7 +16,8 @@ export const PERMISSIONS = {
   "contracts.manage": "Upload and review contracts",
   "contracts.execute": "Authorize contract execution",
   "policies.manage": "Change policies, authority and emergency stop",
-  "integrations.manage": "Configure integrations",
+  "integrations.manage": "Connect mailboxes and other integrations",
+  "members.manage": "Invite people, change roles and approval limits, suspend and remove members",
   "agents.run": "Give tasks to AI agents",
   "audit.read": "View audit log",
 } as const;
@@ -25,7 +26,7 @@ export type Permission = keyof typeof PERMISSIONS;
 export const ROLES: Record<string, { name: string; description: string; permissions: Permission[] }> = {
   admin: {
     name: "Administrator",
-    description: "Full access including policies and integrations.",
+    description: "Full access, including people, policies and integrations.",
     permissions: Object.keys(PERMISSIONS) as Permission[],
   },
   procurement_manager: {
@@ -55,6 +56,13 @@ export const ROLES: Record<string, { name: string; description: string; permissi
 
 export function permissionsFor(role: string): Permission[] {
   return ROLES[role]?.permissions ?? [];
+}
+
+export const ROLE_KEYS = ["admin", "procurement_manager", "buyer", "finance_approver", "viewer"] as const;
+export type RoleKey = (typeof ROLE_KEYS)[number];
+
+export function isRole(role: string): role is RoleKey {
+  return (ROLE_KEYS as readonly string[]).includes(role);
 }
 
 export function hasPermission(role: string, permission: Permission): boolean {

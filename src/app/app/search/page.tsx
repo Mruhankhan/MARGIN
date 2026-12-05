@@ -8,7 +8,7 @@ export const metadata = { title: "Search" };
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const ctx = await requireCtx();
   const { q = "" } = await searchParams;
-  const r = search(ctx, q);
+  const r = await search(ctx, q);
   const sections: { title: string; items: { href: string; title: string; sub: string; status: string }[] }[] = [
     { title: "Suppliers", items: r.suppliers.map((s) => ({ href: `/app/suppliers/${s.id}`, title: s.name, sub: s.city ?? "", status: s.status })) },
     { title: "Purchase requests", items: r.requests.map((s) => ({ href: `/app/requests/${s.id}`, title: s.title, sub: s.reference, status: s.status })) },

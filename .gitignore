@@ -9,3 +9,4 @@ data/uploads/
 *.tsbuildinfo
 next-env.d.ts
 test-results/
+data/pglite/

@@ -11,7 +11,7 @@ export const metadata = {
   description: "Margin discovers suppliers, negotiates better agreements and manages your business relationships, with a person approving every commitment.",
 };
 
-// The Northgate negotiation from the demonstration workspace (fictional data).
+// Illustrative example for the product preview. Not customer data.
 const NORTHGATE: CorridorPoint[] = [
   { round: 1, party: "supplier", price: 11.8 },
   { round: 1, party: "us", price: 10.4 },
@@ -20,7 +20,7 @@ const NORTHGATE: CorridorPoint[] = [
   { round: 3, party: "supplier", price: 11.2, label: "Exclusivity, auto-renewal" },
 ];
 
-// Orrin Metalworks scoring facts as seeded in the demonstration workspace.
+// Illustrative scoring example for the product preview. Not customer data.
 const ORRIN: [string, number | null, string | null][] = [
   ["Price", 80, "verified"],
   ["Quality", 78, "verified"],
@@ -47,8 +47,8 @@ export default function Home() {
               <div>
                 <p className="hero-copy">Meet the AI commercial operations platform that discovers suppliers, negotiates better agreements, and manages your business relationships.</p>
                 <div className="hero-ctas">
-                  <Link className="btn btn-primary btn-lg" href="/login">
-                    Explore Margin
+                  <Link className="btn btn-primary btn-lg" href="/signup">
+                    Create your workspace
                   </Link>
                   <a className="btn btn-lg" href="#how-it-works">
                     See How It Works
@@ -57,7 +57,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="preview" role="region" aria-label="Product preview with fictional demonstration data">
+            <div className="preview" role="region" aria-label="Illustrative product preview with example data">
               <div className="preview-bar">
                 <span className="preview-dots" aria-hidden="true">
                   <i />
@@ -66,7 +66,7 @@ export default function Home() {
                 </span>
                 <span>Negotiation NEG-101 with Northgate Precision Components</span>
                 <span className="site-hide-sm" style={{ marginLeft: "auto" }}>
-                  Fictional demonstration data
+                  Illustrative example
                 </span>
               </div>
               <div className="preview-grid">
@@ -84,7 +84,7 @@ export default function Home() {
                   <div className="notice mt-3" data-tone="warn" role="note">
                     <div>
                       <div className="notice-title">Waiting for a person</div>
-                      Northgate tied $11.20 to exclusivity and automatic renewal. Both are prohibited by policy, so the negotiation agent stopped and escalated to Dana Okafor.
+                      Northgate tied $11.20 to exclusivity and automatic renewal. Both are prohibited by policy, so the negotiation agent stopped and escalated to the procurement manager.
                     </div>
                   </div>
                 </div>
@@ -100,7 +100,7 @@ export default function Home() {
                       <Badge tone="copper">Purchase order</Badge>
                     </div>
                     <div className="strong mt-1">Bridge order of 9,000 O-ring kits</div>
-                    <div className="xs ink2">$4,230 from Tamsin Industrial Supply, requested by Sam Reyes</div>
+                    <div className="xs ink2">$4,230 from Tamsin Industrial Supply, requested by a buyer</div>
                   </div>
                   <div>
                     <div className="row-between">
@@ -408,7 +408,7 @@ export default function Home() {
           <div className="site-wrap">
             <p className="sec-kicker">Pricing</p>
             <h2>Priced on the spend Margin manages.</h2>
-            <p className="sec-lede">Plans are agreed with each customer during a pilot. These outlines show what each one includes.</p>
+            <p className="sec-lede">Plans are agreed with each customer. These outlines show what each one includes. Creating a workspace is free while you set it up.</p>
             <div className="plans mt-6">
               <div>
                 <h3>Pilot</h3>
@@ -417,8 +417,8 @@ export default function Home() {
                   <li>Research and assisted negotiation</li>
                   <li>Contract review</li>
                 </ul>
-                <Link className="btn" href="/demo">
-                  Request a pilot
+                <Link className="btn" href="/signup">
+                  Create a workspace
                 </Link>
               </div>
               <div>
@@ -428,8 +428,8 @@ export default function Home() {
                   <li>Delegated negotiation inside policy</li>
                   <li>Supplier monitoring and opportunities</li>
                 </ul>
-                <Link className="btn btn-primary" href="/demo">
-                  Talk to us
+                <Link className="btn btn-primary" href="/signup">
+                  Create a workspace
                 </Link>
               </div>
               <div>
@@ -439,8 +439,8 @@ export default function Home() {
                   <li>ERP and email connectors, as they become available</li>
                   <li>Custom roles and approval chains</li>
                 </ul>
-                <Link className="btn" href="/demo">
-                  Talk to us
+                <Link className="btn" href="/signup">
+                  Create a workspace
                 </Link>
               </div>
             </div>
@@ -450,18 +450,18 @@ export default function Home() {
         {/* 12. Final CTA */}
         <section className="cta">
           <div className="site-wrap">
-            <h2>Watch it negotiate a real part.</h2>
-            <p className="sec-lede">Sign in to the demonstration workspace and follow the Northgate negotiation from first offer to escalation.</p>
+            <h2>Put your next purchase through Margin.</h2>
+            <p className="sec-lede">Sign in with Google, set your approval limits, add a supplier and raise your first request. Nothing is committed without a person approving it.</p>
             <div className="hero-ctas">
-              <Link className="btn btn-primary btn-lg" href="/login">
-                Explore Margin
+              <Link className="btn btn-primary btn-lg" href="/signup">
+                Create your workspace
               </Link>
-              <Link className="btn btn-lg" href="/demo">
-                Request a Demo
+              <Link className="btn btn-lg" href="/login">
+                Sign in
               </Link>
             </div>
             <p className="xs ink2 mt-4" style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <Icon name="info" size={14} /> The demonstration workspace uses a fictional company and fictional suppliers.
+              <Icon name="info" size={14} /> Joining a colleague&apos;s workspace? Use the invitation link they sent you.
             </p>
           </div>
         </section>

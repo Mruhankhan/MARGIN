@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getEvent } from "@/server/services/procurement";
 import { listSuppliers } from "@/server/services/suppliers";
+import { listConnections } from "@/server/services/mail";
 import { can } from "@/server/services/context";
 import { json } from "@/server/db/json";
 import { usd, num } from "@/shared/money";
@@ -14,14 +15,15 @@ import { inviteSuppliersAction, removeInvitationAction, generateRfqAction, issue
 export default async function SourcingEventPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
   const { id } = await params;
-  const { event: e, request: r, invitations, quotations } = loadOr404(() => getEvent(ctx, id));
+  const { event: e, request: r, invitations, quotations } = await loadOr404(() => getEvent(ctx, id));
   const manage = can(ctx, "sourcing.manage");
   const canSend = can(ctx, "communications.send");
+  const mailbox = (await listConnections(ctx)).find((m) => m.is_default && m.status === "connected")?.email_address ?? null;
   const editable = ["draft", "rfq_issued", "collecting"].includes(e.status);
   const invitedIds = new Set(invitations.map((i) => i.supplier_id));
-  const candidates = listSuppliers(ctx, { category: r.category }).filter((s) => !invitedIds.has(s.id) && s.status !== "suspended");
-  const others = listSuppliers(ctx).filter((s) => !invitedIds.has(s.id) && s.status !== "suspended" && !candidates.some((c) => c.id === s.id));
-  const pendingInvites = invitations.filter((i) => i.status === "selected").length;
+  const candidates = (await listSuppliers(ctx, { category: r.category })).filter((s) => !invitedIds.has(s.id) && s.status !== "suspended");
+  const others = (await listSuppliers(ctx)).filter((s) => !invitedIds.has(s.id) && s.status !== "suspended" && !candidates.some((c) => c.id === s.id));
+  const pendingInvites = invitations.filter((i) => i.status === "selected" || i.status === "send_failed").length;
 
   return (
     <>
@@ -70,7 +72,9 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
                       <Submit disabled={!pendingInvites} pendingText="Sending…">
                         Send to {pendingInvites} selected supplier{pendingInvites === 1 ? "" : "s"}
                       </Submit>
-                      <span className="small ink2">No email provider is connected, so messages go to the sandbox outbox and are not delivered.</span>
+                      <span className="small ink2">
+                        {mailbox ? `Sent from ${mailbox}.` : <>No mailbox is connected, so nothing can be sent yet. <Link className="link" href="/app/integrations">Connect one under Integrations</Link>.</>}
+                      </span>
                     </div>
                   </ActionForm>
                 ) : (
@@ -222,7 +226,9 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
                       <StatusBadge status={i.status} />
                     </div>
                     <div className="row-between small ink2">
-                      <span>{i.sent_at ? `Sent ${relative(i.sent_at)}` : "Not sent yet"}</span>
+                      <span>
+                        {i.sent_at ? `Emailed ${relative(i.sent_at)}${i.to_address ? ` to ${i.to_address}` : ""}` : i.status === "send_failed" ? `Not delivered: ${i.delivery_error ?? "the provider refused it"}` : "Not sent yet"}
+                      </span>
                       {manage && i.status === "selected" ? (
                         <ActionForm action={removeInvitationAction} inline showMessage={false}>
                           <input type="hidden" name="eventId" value={e.id} />

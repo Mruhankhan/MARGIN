@@ -1,5 +1,6 @@
 import { getCtx } from "@/server/auth/session";
 import { db } from "@/server/db/client";
+import { dateOffset } from "@/server/db/sql";
 
 const cell = (v: unknown) => {
   const s = v == null ? "" : String(v);
@@ -12,10 +13,10 @@ const cell = (v: unknown) => {
 export async function GET() {
   const ctx = await getCtx();
   if (!ctx) return new Response("Sign in required", { status: 401 });
-  const rows = db().all<Record<string, unknown>>(
+  const rows = await db().all<Record<string, unknown>>(
     `SELECT p.po_number, p.ordered_on, s.name AS supplier, p.item, p.category, p.department, p.quantity, p.unit_price, p.shipping, p.total, p.status
-     FROM purchase_orders p JOIN suppliers s ON s.id = p.supplier_id WHERE p.org_id = ? AND p.ordered_on >= date('now','-365 days') ORDER BY p.ordered_on`,
-    [ctx.orgId],
+     FROM purchase_orders p JOIN suppliers s ON s.id = p.supplier_id WHERE p.org_id = ? AND p.ordered_on >= ?::date ORDER BY p.ordered_on`,
+    [ctx.orgId, dateOffset(-365)],
   );
   const cols = ["po_number", "ordered_on", "supplier", "item", "category", "department", "quantity", "unit_price", "shipping", "total", "status"];
   const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");

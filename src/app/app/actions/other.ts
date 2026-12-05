@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { run, str, bool, list, type ActionResult } from "./result";
 import { decideApproval } from "@/server/services/approvals";
 import { uploadContract, reviewClause, requestExecution } from "@/server/services/contracts";
@@ -8,7 +7,6 @@ import { runOpportunityDetection, setOpportunityStatus, recordRealizedSavings } 
 import { updatePolicy, setEmergencyStop } from "@/server/services/policies";
 import { markRead } from "@/server/services/notifications";
 import { runCommand, type RunResult } from "@/server/agents/orchestrator";
-import { requireCtx, signOut, switchDemoUser } from "@/server/auth/session";
 import { SCORING_FACTORS } from "@/server/domain/scoring";
 import { ValidationError } from "@/server/services/context";
 
@@ -38,45 +36,45 @@ export async function uploadContractAction(_: ActionResult | null, fd: FormData)
 }
 
 export async function reviewClauseAction(_: ActionResult | null, fd: FormData) {
-  return run((ctx) => {
-    reviewClause(ctx, str(fd, "clauseId"), str(fd, "status") as "accepted" | "flagged" | "resolved" | "pending");
+  return run(async (ctx) => {
+    await reviewClause(ctx, str(fd, "clauseId"), str(fd, "status") as "accepted" | "flagged" | "resolved" | "pending");
     return "Clause review saved.";
   }, ["/app/contracts"]);
 }
 
 export async function requestExecutionAction(_: ActionResult | null, fd: FormData) {
-  return run((ctx) => {
-    requestExecution(ctx, str(fd, "id"));
+  return run(async (ctx) => {
+    await requestExecution(ctx, str(fd, "id"));
     return "Execution request sent to an approver with signing authority.";
   }, ["/app"]);
 }
 
 export async function runDetectionAction() {
-  return run((ctx) => {
-    const r = runOpportunityDetection(ctx);
+  return run(async (ctx) => {
+    const r = await runOpportunityDetection(ctx);
     return `Analysis complete: ${r.total} opportunities (${r.created} new, ${r.updated} refreshed).`;
   }, ["/app"]);
 }
 
 export async function setOpportunityStatusAction(_: ActionResult | null, fd: FormData) {
-  return run((ctx) => {
-    setOpportunityStatus(ctx, str(fd, "id"), str(fd, "status"));
+  return run(async (ctx) => {
+    await setOpportunityStatus(ctx, str(fd, "id"), str(fd, "status"));
     return "Opportunity updated.";
   }, ["/app"]);
 }
 
 export async function recordSavingsAction(_: ActionResult | null, fd: FormData) {
-  return run((ctx) => {
-    recordRealizedSavings(ctx, str(fd, "id"), Number(str(fd, "amount")));
+  return run(async (ctx) => {
+    await recordRealizedSavings(ctx, str(fd, "id"), Number(str(fd, "amount")));
     return "Realized savings recorded with your verification.";
   }, ["/app"]);
 }
 
 export async function updatePolicyAction(_: ActionResult | null, fd: FormData) {
-  return run((ctx) => {
+  return run(async (ctx) => {
     const weights: Record<string, string> = {};
     for (const k of Object.keys(SCORING_FACTORS)) weights[k] = str(fd, `w_${k}`) || "0";
-    const p = updatePolicy(ctx, {
+    const p = await updatePolicy(ctx, {
       aiAuthorityLevel: str(fd, "aiAuthorityLevel"),
       maxUnitPrice: str(fd, "maxUnitPrice"),
       maxTotalPurchase: str(fd, "maxTotalPurchase"),
@@ -96,16 +94,16 @@ export async function updatePolicyAction(_: ActionResult | null, fd: FormData) {
 }
 
 export async function emergencyStopAction(_: ActionResult | null, fd: FormData) {
-  return run((ctx) => {
+  return run(async (ctx) => {
     const on = str(fd, "on") === "1";
-    setEmergencyStop(ctx, on);
+    await setEmergencyStop(ctx, on);
     return on ? "Emergency stop is active. AI agents can research but cannot send or commit anything." : "Emergency stop released.";
   }, ["/app"]);
 }
 
 export async function markReadAction(_: ActionResult | null, fd: FormData) {
-  return run((ctx) => {
-    markRead(ctx, str(fd, "id") || "all");
+  return run(async (ctx) => {
+    await markRead(ctx, str(fd, "id") || "all");
   }, ["/app"]);
 }
 
@@ -116,13 +114,3 @@ export async function runCommandAction(_: ActionResult | null, fd: FormData): Pr
   }, ["/app"]);
 }
 
-export async function signOutAction() {
-  await signOut();
-  redirect("/login");
-}
-
-export async function switchUserAction(fd: FormData) {
-  const ctx = await requireCtx();
-  await switchDemoUser(ctx, str(fd, "userId"));
-  redirect(str(fd, "back") || "/app");
-}

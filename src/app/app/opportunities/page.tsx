@@ -13,7 +13,7 @@ export const metadata = { title: "Opportunities" };
 
 export default async function OpportunitiesPage() {
   const ctx = await requireCtx();
-  const rows = listOpportunities(ctx);
+  const rows = await listOpportunities(ctx);
   const open = rows.filter((o) => !["dismissed", "realized"].includes(o.status));
   const est = open.reduce((a, o) => a + o.estimated_annual_savings, 0);
   const realized = rows.reduce((a, o) => a + (o.realized_savings ?? 0), 0);

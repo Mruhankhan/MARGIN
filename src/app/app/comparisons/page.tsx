@@ -8,12 +8,14 @@ export const metadata = { title: "Proposal Comparison" };
 
 export default async function ComparisonsPage() {
   const ctx = await requireCtx();
-  const events = listEvents(ctx).filter((e) => e.responses > 0);
-  const rows = events.map((e) => {
-    const c = compareEvent(ctx, e.id);
-    const top = c.rows.find((r) => r.rank === 1);
-    return { e, c, top };
-  });
+  const events = (await listEvents(ctx)).filter((e) => e.responses > 0);
+  const rows = await Promise.all(
+    events.map(async (e) => {
+      const c = await compareEvent(ctx, e.id);
+      const top = c.rows.find((r) => r.rank === 1);
+      return { e, c, top };
+    }),
+  );
   return (
     <>
       <PageHeader title="Proposal Comparison" sub="Every proposal normalized to landed cost for the full quantity, scored on the same weights, with missing information called out." />

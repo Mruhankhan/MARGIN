@@ -1,15 +1,11 @@
 /**
- * Recreate the demonstration database from the seed.
- * Usage: npm run db:reset   (stop the app server first)
+ * Deletes the local development database (embedded PostgreSQL in ./data/pglite).
+ * It is recreated empty, with all migrations applied, the next time the app starts.
+ * Usage: npm run db:reset   (stop the dev server first). Never touches DATABASE_URL.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { db } from "../src/server/db/client";
 
-const file = process.env.MERIDIAN_DB_PATH ?? path.join(process.cwd(), "data", "meridian.db");
-for (const f of [file, `${file}-wal`, `${file}-shm`]) {
-  if (fs.existsSync(f)) fs.rmSync(f);
-}
-const d = db();
-const orgs = d.get<{ n: number }>("SELECT count(*) AS n FROM organizations");
-console.log(`Database recreated at ${file} with ${orgs?.n ?? 0} organizations.`);
+const dir = process.env.MARGIN_DEV_DB_DIR ?? path.join(process.cwd(), "data", "pglite");
+if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true });
+console.log(`Removed the local development database at ${dir}. It will be recreated empty on next start.`);

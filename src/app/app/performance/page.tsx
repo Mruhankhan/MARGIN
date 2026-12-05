@@ -9,7 +9,7 @@ export const metadata = { title: "Supplier Performance" };
 
 export default async function PerformancePage() {
   const ctx = await requireCtx();
-  const rows = performanceOverview(ctx);
+  const rows = await performanceOverview(ctx);
   const slipping = rows.filter((r) => (r.onTimeChange ?? 0) <= -0.03);
   return (
     <>

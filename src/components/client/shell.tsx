@@ -47,8 +47,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     const h = () => setOpen((o) => !o);
-    window.addEventListener("meridian:nav", h);
-    return () => window.removeEventListener("meridian:nav", h);
+    window.addEventListener("margin:nav", h);
+    return () => window.removeEventListener("margin:nav", h);
   }, []);
   return (
     <div className="shell" data-nav={open ? "open" : "closed"}>
@@ -60,7 +60,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
 export function MenuButton() {
   return (
-    <button type="button" className="btn btn-ghost btn-icon menu-toggle" aria-label="Open navigation" onClick={() => window.dispatchEvent(new Event("meridian:nav"))}>
+    <button type="button" className="btn btn-ghost btn-icon menu-toggle" aria-label="Open navigation" onClick={() => window.dispatchEvent(new Event("margin:nav"))}>
       <Icon name="menu" />
     </button>
   );
@@ -76,7 +76,7 @@ export function ThemeToggle() {
     setTheme(next);
     document.documentElement.dataset.theme = next;
     try {
-      localStorage.setItem("meridian-theme", next);
+      localStorage.setItem("margin-theme", next);
     } catch {}
   }
   return (

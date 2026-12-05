@@ -1,5 +1,5 @@
 {
-  "name": "meridian",
+  "name": "margin",
   "version": "0.1.0",
   "private": true,
   "description": "Margin — AI commercial operations platform (repository: MARGIN)",
@@ -10,17 +10,22 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:reset": "tsx scripts/reset-db.ts"
+    "db:reset": "tsx scripts/reset-db.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://margin:margin-local-dev@localhost/margin_test} vitest run"
   },
   "engines": {
     "node": ">=22.5"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@electric-sql/pglite": "^0.6.1",
     "@fontsource-variable/newsreader": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "mammoth": "^1.13.0",
     "next": "^15.5.29",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
@@ -30,6 +35,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",

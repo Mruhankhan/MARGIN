@@ -4,12 +4,15 @@ import { can } from "@/server/services/context";
 import { supplierFilterOptions } from "@/server/services/suppliers";
 import { PageHeader, Panel, Notice } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/client/action-form";
-import { createSupplierAction } from "../../actions/suppliers";
+import { createSupplierAction, importRegistryCompanyAction } from "../../actions/suppliers";
+import { DiscoveryUnavailableError, openCorporatesConfigured, searchCompanies, type RegistryCompany } from "@/server/integrations/discovery/opencorporates";
+import { rateLimit, RateLimitError } from "@/server/security/rate-limit";
 
 export const metadata = { title: "Add supplier" };
 
-export default async function NewSupplierPage() {
+export default async function NewSupplierPage({ searchParams }: { searchParams: Promise<{ registry?: string }> }) {
   const ctx = await requireCtx();
+  const query = ((await searchParams).registry ?? "").trim().slice(0, 120);
   const crumbs = [{ href: "/app/suppliers", label: "Suppliers" }];
   if (!can(ctx, "suppliers.manage")) {
     return (
@@ -21,10 +24,62 @@ export default async function NewSupplierPage() {
       </>
     );
   }
-  const opts = supplierFilterOptions(ctx);
+  const opts = await supplierFilterOptions(ctx);
+  const registry = openCorporatesConfigured();
+  let results: RegistryCompany[] = [];
+  let registryError: string | null = null;
+  if (registry && query.length >= 2) {
+    try {
+      await rateLimit(`registry:${ctx.orgId}`, 30, 300);
+      results = await searchCompanies(query);
+    } catch (err) {
+      if (err instanceof DiscoveryUnavailableError || err instanceof RateLimitError) registryError = err.message;
+      else throw err;
+    }
+  }
   return (
     <>
       <PageHeader title="Add supplier" sub="Everything entered here is recorded as supplier-provided until someone on your team verifies it." crumbs={crumbs} />
+      {registry ? (
+        <div className="mb-4">
+          <Panel title="Look up a registered company" note="From OpenCorporates. A registry record confirms the company exists; it says nothing about what it makes, its prices or its quality.">
+            <form method="get" className="row" style={{ gap: 8 }}>
+              <input className="input" name="registry" defaultValue={query} placeholder="Company name" aria-label="Company name" minLength={2} maxLength={120} />
+              <button type="submit" className="btn">
+                Search
+              </button>
+            </form>
+            {registryError ? <div className="notice mt-3" data-tone="bad">{registryError}</div> : null}
+            {query.length >= 2 && !registryError ? (
+              results.length ? (
+                <ul className="list-plain list-rows mt-3">
+                  {results.map((c) => (
+                    <li key={`${c.jurisdiction}/${c.companyNumber}`} className="row-between" style={{ gap: 12, alignItems: "flex-start" }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="strong">{c.name}</div>
+                        <div className="xs muted">
+                          {c.jurisdiction.toUpperCase()} {c.companyNumber}
+                          {c.status ? `, ${c.status}` : ""}
+                          {c.incorporated ? `, incorporated ${c.incorporated}` : ""}
+                        </div>
+                        {c.address ? <div className="xs ink2">{c.address}</div> : null}
+                      </div>
+                      <ActionForm action={importRegistryCompanyAction} inline>
+                        <input type="hidden" name="jurisdiction" value={c.jurisdiction} />
+                        <input type="hidden" name="companyNumber" value={c.companyNumber} />
+                        <input type="hidden" name="query" value={query} />
+                        <Submit size="sm" variant="default">Add as prospect</Submit>
+                      </ActionForm>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="small muted mt-3">No registered companies matched. Add the supplier by hand below.</p>
+              )
+            ) : null}
+          </Panel>
+        </div>
+      ) : null}
       <Panel>
         <ActionForm action={createSupplierAction}>
           <fieldset className="fieldset">

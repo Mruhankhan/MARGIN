@@ -119,7 +119,7 @@ const STATUS_TONES: Record<string, Tone> = {
   configured: "good", not_configured: "neutral", not_built: "neutral",
   // invitations & messages
   selected: "neutral", sent: "good", responded: "brand", declined: "neutral", pending_approval: "warn", note: "neutral",
-  completed: "good", blocked: "bad", needs_input: "warn",
+  completed: "good", blocked: "bad", needs_input: "warn", send_failed: "bad", failed: "bad", issued: "info", delivered: "good", partially_delivered: "warn", not_sent: "warn", processing: "info",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -134,6 +134,8 @@ const STATUS_LABELS: Record<string, string> = {
   pending_approval: "Pending approval",
   needs_input: "Needs input",
   unassessed: "Not assessed",
+  send_failed: "Not delivered",
+  not_sent: "Not sent",
 };
 
 export function statusLabel(s: string) {
@@ -214,15 +216,6 @@ export function Notice({ tone = "info", title, children, icon }: { tone?: "info"
         {children ? <div>{children}</div> : null}
       </div>
     </div>
-  );
-}
-
-export function Illustrative({ children = "Illustrative demo data" }: { children?: ReactNode }) {
-  return (
-    <span className="illustrative">
-      <Icon name="info" size={12} />
-      {children}
-    </span>
   );
 }
 

@@ -7,11 +7,13 @@ import { newId } from "@/shared/ids";
 import { findDuplicates, scanUntrustedText } from "@/server/domain/security";
 import { compareQuotes, comparisonSummary, type ComparedQuote, type QuoteInput } from "@/server/domain/comparison";
 import { llm } from "@/server/integrations/llm";
-import { activeEmailProvider } from "@/server/integrations/email";
-import { assertCan, type Ctx, NotFoundError, ValidationError } from "./context";
+import { sendEmail } from "./mail";
+import { assertCan, can, type Ctx, ForbiddenError, NotFoundError, ValidationError } from "./context";
 import { recordAudit } from "./audit";
 import { addEvent } from "./suppliers";
 import { getPolicy } from "./policies";
+import { nextReference } from "@/server/db/sql";
+import { createApproval, supersedeApprovals } from "./approval-store";
 
 export interface RequestRow {
   id: string;
@@ -27,6 +29,8 @@ export interface RequestRow {
   needed_by: string | null;
   delivery_location: string | null;
   budget_total: number | null;
+  estimated_unit_price: number | null;
+  approval_id: string | null;
   required_certifications: string;
   max_lead_time_days: number | null;
   status: string;
@@ -35,8 +39,8 @@ export interface RequestRow {
   created_at: string;
 }
 
-export function listRequests(ctx: Ctx, f: { status?: string; q?: string } = {}): RequestRow[] {
-  const rows = db().all<RequestRow>(
+export async function listRequests(ctx: Ctx, f: { status?: string; q?: string } = {}): Promise<RequestRow[]> {
+  const rows = await db().all<RequestRow>(
     `SELECT r.*, u.name AS requester_name FROM purchase_requests r LEFT JOIN users u ON u.id = r.requester_id WHERE r.org_id = ? ORDER BY r.created_at DESC`,
     [ctx.orgId],
   );
@@ -44,14 +48,14 @@ export function listRequests(ctx: Ctx, f: { status?: string; q?: string } = {}):
   return rows.filter((r) => (!f.status || r.status === f.status) && (!q || `${r.reference} ${r.title} ${r.category} ${r.department}`.toLowerCase().includes(q)));
 }
 
-export function getRequest(ctx: Ctx, id: string) {
-  const r = db().get<RequestRow>("SELECT r.*, u.name AS requester_name FROM purchase_requests r LEFT JOIN users u ON u.id = r.requester_id WHERE r.org_id = ? AND r.id = ?", [ctx.orgId, id]);
+export async function getRequest(ctx: Ctx, id: string) {
+  const r = await db().get<RequestRow>("SELECT r.*, u.name AS requester_name FROM purchase_requests r LEFT JOIN users u ON u.id = r.requester_id WHERE r.org_id = ? AND r.id = ?", [ctx.orgId, id]);
   if (!r) throw new NotFoundError("Purchase request");
   return {
     request: { ...r, certs: json.parse<string[]>(r.required_certifications, []) },
-    items: db().all<{ id: string; name: string; quantity: number; unit: string; specification: string }>("SELECT * FROM purchase_request_items WHERE org_id = ? AND request_id = ?", [ctx.orgId, id]),
-    events: db().all<{ id: string; reference: string; title: string; status: string; response_due: string | null }>("SELECT * FROM sourcing_events WHERE org_id = ? AND request_id = ? ORDER BY created_at DESC", [ctx.orgId, id]),
-    negotiations: db().all<{ id: string; reference: string; status: string; supplier_name: string }>("SELECT n.id, n.reference, n.status, s.name AS supplier_name FROM negotiations n JOIN suppliers s ON s.id = n.supplier_id WHERE n.org_id = ? AND n.request_id = ?", [ctx.orgId, id]),
+    items: (await db().all<{ id: string; name: string; quantity: number; unit: string; specification: string }>("SELECT * FROM purchase_request_items WHERE org_id = ? AND request_id = ?", [ctx.orgId, id])),
+    events: (await db().all<{ id: string; reference: string; title: string; status: string; response_due: string | null }>("SELECT * FROM sourcing_events WHERE org_id = ? AND request_id = ? ORDER BY created_at DESC", [ctx.orgId, id])),
+    negotiations: (await db().all<{ id: string; reference: string; status: string; supplier_name: string }>("SELECT n.id, n.reference, n.status, s.name AS supplier_name FROM negotiations n JOIN suppliers s ON s.id = n.supplier_id WHERE n.org_id = ? AND n.request_id = ?", [ctx.orgId, id])),
   };
 }
 
@@ -67,6 +71,7 @@ export const RequestInput = z.object({
   neededBy: z.string().optional().transform((v) => v || null),
   deliveryLocation: z.string().trim().max(200).optional(),
   budgetTotal: z.union([z.literal(""), z.coerce.number().positive()]).optional().transform((v) => (v === "" || v == null ? null : v)),
+  estimatedUnitPrice: z.union([z.literal(""), z.coerce.number().positive("The estimated unit price must be greater than zero")]).optional().transform((v) => (v === "" || v == null ? null : v)),
   requiredCertifications: z.array(z.string()).default([]),
   maxLeadTimeDays: z.union([z.literal(""), z.coerce.number().int().positive()]).optional().transform((v) => (v === "" || v == null ? null : v)),
   confirmDuplicate: z.boolean().default(false),
@@ -78,47 +83,98 @@ export class DuplicateRequestError extends ValidationError {
   }
 }
 
-function nextRef(table: string, prefix: string, orgId: string, start: number): string {
-  const row = db().get<{ ref: string | null }>(`SELECT reference AS ref FROM ${table} WHERE org_id = ? ORDER BY CAST(substr(reference, ${prefix.length + 2}) AS INTEGER) DESC LIMIT 1`, [orgId]);
-  const n = row?.ref ? Number(row.ref.split("-")[1]) + 1 : start;
-  return `${prefix}-${n}`;
+
+/** The value used to route a request: the budget if given, otherwise quantity times the estimated unit price. */
+export function requestValue(r: { quantity: number; estimated_unit_price: number | null; budget_total: number | null }): number | null {
+  if (r.budget_total != null) return Number(r.budget_total);
+  if (r.estimated_unit_price != null) return Math.round(Number(r.quantity) * Number(r.estimated_unit_price) * 100) / 100;
+  return null;
 }
 
-export function createRequest(ctx: Ctx, input: unknown): string {
+/**
+ * Routes a request by the organization's approval rules: at or below the threshold it is
+ * approved automatically (and recorded); above it a person whose limit covers it must approve.
+ * Runs inside the caller's transaction.
+ */
+async function routeRequest(ctx: Ctx, id: string, reference: string, title: string, value: number): Promise<"approved" | "pending_approval"> {
+  const policy = await getPolicy(ctx.orgId);
+  if (value <= policy.approvalThreshold) {
+    await db().run("UPDATE purchase_requests SET status = 'approved', approval_id = NULL, updated_at = ? WHERE org_id = ? AND id = ?", [new Date().toISOString(), ctx.orgId, id]);
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.auto_approved", entityType: "purchase_request", entityId: id, authorization: `policy: value $${value.toLocaleString("en-US")} at or below approval threshold $${policy.approvalThreshold.toLocaleString("en-US")}`, result: "success", detail: { reference, value } });
+    return "approved";
+  }
+  const approvalId = await createApproval({
+    orgId: ctx.orgId, kind: "purchase_request", entityType: "purchase_request", entityId: id,
+    title: `${reference}: ${title}`,
+    summary: `Estimated value $${value.toLocaleString("en-US")}, above the $${policy.approvalThreshold.toLocaleString("en-US")} approval threshold. Requested by ${ctx.name}.`,
+    amount: value, requiredPermission: "commitments.approve", requestedBy: ctx.userId, requesterUserId: ctx.userId, payload: { reference },
+  });
+  await db().run("UPDATE purchase_requests SET status = 'pending_approval', approval_id = ?, updated_at = ? WHERE org_id = ? AND id = ?", [approvalId, new Date().toISOString(), ctx.orgId, id]);
+  return "pending_approval";
+}
+
+export async function createRequest(ctx: Ctx, input: unknown): Promise<string> {
   assertCan(ctx, "requests.create");
   const parsed = RequestInput.safeParse(input);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
   const r = parsed.data;
   const now = new Date().toISOString();
-  const existing = db().all<{ id: string; title: string; reference: string; category: string; quantity: number; created_at: string }>(
+  const existing = await db().all<{ id: string; title: string; reference: string; category: string; quantity: number; created_at: string }>(
     "SELECT id, title, reference, category, quantity, created_at FROM purchase_requests WHERE org_id = ? AND status NOT IN ('closed','cancelled')",
     [ctx.orgId],
   );
   const dups = findDuplicates({ title: r.title, category: r.category, quantity: r.quantity, createdAt: now }, existing.map((e) => ({ ...e, createdAt: e.created_at })), 30);
   if (dups.length && !r.confirmDuplicate) {
-    recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.duplicate_detected", entityType: "purchase_request", entityId: null, authorization: "permission:requests.create", result: "blocked_pending_confirmation", detail: { duplicates: dups.map((d) => d.id) } });
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.duplicate_detected", entityType: "purchase_request", entityId: null, authorization: "permission:requests.create", result: "blocked_pending_confirmation", detail: { duplicates: dups.map((d) => d.id) } });
     throw new DuplicateRequestError(dups.map((d) => ({ id: d.id!, title: d.title, reference: existing.find((e) => e.id === d.id)!.reference })));
   }
+  const value = requestValue({ quantity: r.quantity, estimated_unit_price: r.estimatedUnitPrice, budget_total: r.budgetTotal });
+  if (value == null) throw new ValidationError("Enter an estimated unit price or a budget, so the request can be routed for approval.");
+  const policy = await getPolicy(ctx.orgId);
+  if (value > policy.maxTotalPurchase) throw new ValidationError(`The estimated value ($${value.toLocaleString("en-US")}) is above your organization's largest allowed purchase ($${policy.maxTotalPurchase.toLocaleString("en-US")}). An administrator can change this under Policies.`);
   const id = newId("pr");
-  const reference = nextRef("purchase_requests", "PR", ctx.orgId, 1001);
-  db().tx(() => {
-    db().run(
-      `INSERT INTO purchase_requests (id, org_id, reference, title, description, category, department, quantity, unit, recurrence, specifications, needed_by, delivery_location, budget_total, required_certifications, max_lead_time_days, status, requester_id, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [id, ctx.orgId, reference, r.title, r.description, r.category, r.department, r.quantity, r.unit, r.recurrence, r.specifications, r.neededBy, r.deliveryLocation ?? null, r.budgetTotal, json.str(r.requiredCertifications), r.maxLeadTimeDays, "submitted", ctx.userId, now],
+  const reference = await nextReference(ctx.orgId, "PR", 1001);
+  await db().tx(async () => {
+    await db().run(
+      `INSERT INTO purchase_requests (id, org_id, reference, title, description, category, department, quantity, unit, recurrence, specifications, needed_by, delivery_location, estimated_unit_price, budget_total, required_certifications, max_lead_time_days, status, requester_id, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [id, ctx.orgId, reference, r.title, r.description, r.category, r.department, r.quantity, r.unit, r.recurrence, r.specifications, r.neededBy, r.deliveryLocation ?? null, r.estimatedUnitPrice, r.budgetTotal, json.str(r.requiredCertifications), r.maxLeadTimeDays, "pending_approval", ctx.userId, now],
     );
-    db().run("INSERT INTO purchase_request_items (id, org_id, request_id, name, quantity, unit, specification) VALUES (?,?,?,?,?,?,?)", [newId("pri"), ctx.orgId, id, r.title, r.quantity, r.unit, r.specifications]);
-    recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.created", entityType: "purchase_request", entityId: id, authorization: "permission:requests.create", result: dups.length ? "success (duplicate confirmed)" : "success", detail: { reference } });
+    await db().run("INSERT INTO purchase_request_items (id, org_id, request_id, name, quantity, unit, specification) VALUES (?,?,?,?,?,?,?)", [newId("pri"), ctx.orgId, id, r.title, r.quantity, r.unit, r.specifications]);
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.created", entityType: "purchase_request", entityId: id, authorization: "permission:requests.create", result: dups.length ? "success (duplicate confirmed)" : "success", detail: { reference, value } });
+    await routeRequest(ctx, id, reference, r.title, value);
   });
   return id;
 }
 
-export function setRequestStatus(ctx: Ctx, id: string, status: string) {
+/**
+ * People can only cancel a request, reopen a cancelled or rejected one (it is routed for
+ * approval again), or close one that's finished. Approval and award states are set only
+ * by the approval engine.
+ */
+export async function setRequestStatus(ctx: Ctx, id: string, action: string) {
   assertCan(ctx, "requests.create");
-  if (!["submitted", "sourcing", "negotiating", "awarded", "closed", "cancelled"].includes(status)) throw new ValidationError("Unknown status");
-  const r = db().run("UPDATE purchase_requests SET status = ? WHERE org_id = ? AND id = ?", [status, ctx.orgId, id]);
-  if (!r.changes) throw new NotFoundError("Purchase request");
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.status_changed", entityType: "purchase_request", entityId: id, authorization: "permission:requests.create", result: "success", detail: { status } });
+  const { request: r } = await getRequest(ctx, id);
+  if (r.requester_id !== ctx.userId && !can(ctx, "sourcing.manage")) throw new ForbiddenError("Only the requester or someone who runs sourcing can change this request.");
+  const now = new Date().toISOString();
+  await db().tx(async () => {
+    if (action === "cancel") {
+      if (["awarded", "closed", "cancelled"].includes(r.status)) throw new ValidationError(`A request that is ${r.status} can't be cancelled.`);
+      await db().run("UPDATE purchase_requests SET status = 'cancelled', updated_at = ? WHERE org_id = ? AND id = ?", [now, ctx.orgId, id]);
+      await supersedeApprovals(ctx.orgId, id, "purchase_request", ctx.userId, "Request cancelled");
+    } else if (action === "reopen") {
+      if (!["cancelled", "rejected"].includes(r.status)) throw new ValidationError("Only cancelled or rejected requests can be reopened.");
+      const value = requestValue(r);
+      if (value == null) throw new ValidationError("This request has no estimated value. Create a new request with an estimate.");
+      await routeRequest(ctx, id, r.reference, r.title, value);
+    } else if (action === "close") {
+      if (r.status !== "awarded") throw new ValidationError("Only awarded requests can be closed.");
+      await db().run("UPDATE purchase_requests SET status = 'closed', updated_at = ? WHERE org_id = ? AND id = ?", [now, ctx.orgId, id]);
+    } else {
+      throw new ValidationError("Unknown action.");
+    }
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: `request.${action}`, entityType: "purchase_request", entityId: id, authorization: r.requester_id === ctx.userId ? "requester" : "permission:sourcing.manage", result: "success", detail: { from: r.status } });
+  });
 }
 
 // ---------------------------------------------------------------- Sourcing events
@@ -138,7 +194,7 @@ export interface EventRow {
   responses: number;
 }
 
-export function listEvents(ctx: Ctx, f: { status?: string } = {}): EventRow[] {
+export async function listEvents(ctx: Ctx, f: { status?: string } = {}): Promise<EventRow[]> {
   return db().all<EventRow>(
     `SELECT e.*, r.reference AS request_reference,
        (SELECT COUNT(*) FROM supplier_invitations i WHERE i.event_id = e.id) AS invited,
@@ -149,18 +205,18 @@ export function listEvents(ctx: Ctx, f: { status?: string } = {}): EventRow[] {
   );
 }
 
-export function getEvent(ctx: Ctx, id: string) {
-  const e = db().get<EventRow>(
+export async function getEvent(ctx: Ctx, id: string) {
+  const e = await db().get<EventRow>(
     `SELECT e.*, r.reference AS request_reference, 0 AS invited, 0 AS responses FROM sourcing_events e JOIN purchase_requests r ON r.id = e.request_id WHERE e.org_id = ? AND e.id = ?`,
     [ctx.orgId, id],
   );
   if (!e) throw new NotFoundError("Sourcing event");
-  const { request } = getRequest(ctx, e.request_id);
-  const invitations = db().all<{ id: string; supplier_id: string; supplier_name: string; status: string; sent_at: string | null; risk: string }>(
+  const { request } = await getRequest(ctx, e.request_id);
+  const invitations = await db().all<{ id: string; supplier_id: string; supplier_name: string; status: string; sent_at: string | null; risk: string; to_address: string | null; delivery_error: string | null }>(
     "SELECT i.*, s.name AS supplier_name, s.risk FROM supplier_invitations i JOIN suppliers s ON s.id = i.supplier_id WHERE i.org_id = ? AND i.event_id = ? ORDER BY s.name",
     [ctx.orgId, id],
   );
-  const quotations = db().all<QuoteDbRow>(
+  const quotations = await db().all<QuoteDbRow>(
     "SELECT q.*, s.name AS supplier_name, s.risk AS supplier_risk FROM quotations q JOIN suppliers s ON s.id = q.supplier_id WHERE q.org_id = ? AND q.event_id = ? ORDER BY q.received_at",
     [ctx.orgId, id],
   );
@@ -187,34 +243,37 @@ interface QuoteDbRow {
   received_at: string;
 }
 
-export function createEvent(ctx: Ctx, requestId: string): string {
+export async function createEvent(ctx: Ctx, requestId: string): Promise<string> {
   assertCan(ctx, "sourcing.manage");
-  const { request } = getRequest(ctx, requestId);
+  const { request } = await getRequest(ctx, requestId);
+  if (["pending_approval", "rejected", "cancelled", "closed"].includes(request.status)) {
+    throw new ValidationError(request.status === "pending_approval" ? "This request is waiting for approval. Sourcing can start once it's approved." : `This request is ${request.status}, so it can't be sourced.`);
+  }
   const id = newId("evt");
-  const reference = nextRef("sourcing_events", "SE", ctx.orgId, 301);
+  const reference = await nextReference(ctx.orgId, "SE", 301);
   const due = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
-  db().tx(() => {
-    db().run("INSERT INTO sourcing_events (id, org_id, request_id, reference, title, status, response_due, created_at) VALUES (?,?,?,?,?,?,?,?)", [id, ctx.orgId, requestId, reference, request.title, "draft", due, new Date().toISOString()]);
-    if (request.status === "submitted") db().run("UPDATE purchase_requests SET status = 'sourcing' WHERE org_id = ? AND id = ?", [ctx.orgId, requestId]);
-    recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.event_created", entityType: "sourcing_event", entityId: id, authorization: "permission:sourcing.manage", result: "success" });
+  await db().tx(async () => {
+    await db().run("INSERT INTO sourcing_events (id, org_id, request_id, reference, title, status, response_due, created_at) VALUES (?,?,?,?,?,?,?,?)", [id, ctx.orgId, requestId, reference, request.title, "draft", due, new Date().toISOString()]);
+    if (request.status === "approved" || request.status === "submitted") await db().run("UPDATE purchase_requests SET status = 'sourcing' WHERE org_id = ? AND id = ?", [ctx.orgId, requestId]);
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.event_created", entityType: "sourcing_event", entityId: id, authorization: "permission:sourcing.manage", result: "success" });
   });
   return id;
 }
 
-export function setInvitations(ctx: Ctx, eventId: string, supplierIds: string[]) {
+export async function setInvitations(ctx: Ctx, eventId: string, supplierIds: string[]) {
   assertCan(ctx, "sourcing.manage");
-  const { event } = getEvent(ctx, eventId);
+  const { event } = await getEvent(ctx, eventId);
   if (!["draft", "rfq_issued", "collecting"].includes(event.status)) throw new ValidationError("Suppliers can only be added before evaluation starts.");
-  const valid = db().all<{ id: string }>(`SELECT id FROM suppliers WHERE org_id = ? AND id IN (${supplierIds.map(() => "?").join(",") || "''"})`, [ctx.orgId, ...supplierIds]).map((r) => r.id);
+  const valid = (await db().all<{ id: string }>(`SELECT id FROM suppliers WHERE org_id = ? AND id IN (${supplierIds.map(() => "?").join(",") || "''"})`, [ctx.orgId, ...supplierIds])).map((r) => r.id);
   for (const sid of valid) {
-    db().run("INSERT OR IGNORE INTO supplier_invitations (id, org_id, event_id, supplier_id, status, channel) VALUES (?,?,?,?,?,?)", [newId("inv"), ctx.orgId, eventId, sid, "selected", "email"]);
+    await db().run("INSERT INTO supplier_invitations (id, org_id, event_id, supplier_id, status, channel) VALUES (?,?,?,?,?,?) ON CONFLICT (event_id, supplier_id) DO NOTHING", [newId("inv"), ctx.orgId, eventId, sid, "selected", "email"]);
   }
   return valid.length;
 }
 
-export function removeInvitation(ctx: Ctx, eventId: string, supplierId: string) {
+export async function removeInvitation(ctx: Ctx, eventId: string, supplierId: string) {
   assertCan(ctx, "sourcing.manage");
-  db().run("DELETE FROM supplier_invitations WHERE org_id = ? AND event_id = ? AND supplier_id = ? AND status = 'selected'", [ctx.orgId, eventId, supplierId]);
+  await db().run("DELETE FROM supplier_invitations WHERE org_id = ? AND event_id = ? AND supplier_id = ? AND status = 'selected'", [ctx.orgId, eventId, supplierId]);
 }
 
 export function buildRfqText(request: RequestRow & { certs: string[] }, orgName: string, due: string | null): string {
@@ -240,38 +299,50 @@ export function buildRfqText(request: RequestRow & { certs: string[] }, orgName:
     .join("\n");
 }
 
-export function generateRfq(ctx: Ctx, eventId: string): string {
+export async function generateRfq(ctx: Ctx, eventId: string): Promise<string> {
   assertCan(ctx, "sourcing.manage");
-  const { event, request } = getEvent(ctx, eventId);
+  const { event, request } = await getEvent(ctx, eventId);
   const text = buildRfqText(request, ctx.orgName, event.response_due);
-  db().run("UPDATE sourcing_events SET rfq_text = ? WHERE org_id = ? AND id = ?", [text, ctx.orgId, eventId]);
-  recordAudit({ orgId: ctx.orgId, actor: { type: "agent", agent: "Sourcing Agent" }, action: "sourcing.rfq_drafted", entityType: "sourcing_event", entityId: eventId, authorization: `requested by ${ctx.name}; level 1 draft`, result: "success" });
+  await db().run("UPDATE sourcing_events SET rfq_text = ? WHERE org_id = ? AND id = ?", [text, ctx.orgId, eventId]);
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "agent", agent: "Sourcing Agent" }, action: "sourcing.rfq_drafted", entityType: "sourcing_event", entityId: eventId, authorization: `requested by ${ctx.name}; level 1 draft`, result: "success" });
   return text;
 }
 
-/** Sending is a human action with communications.send, routed through the email adapter. */
+/**
+ * Sending is a human action with communications.send. Each invited supplier gets the RFQ
+ * from the organization's connected mailbox; each invitation records whether it was
+ * actually delivered to the provider, and why not if it wasn't.
+ */
 export async function issueRfq(ctx: Ctx, eventId: string) {
   assertCan(ctx, "communications.send");
-  const { event, invitations } = getEvent(ctx, eventId);
+  const { event, invitations } = await getEvent(ctx, eventId);
   if (!event.rfq_text) throw new ValidationError("Generate the RFQ before sending it.");
-  const pending = invitations.filter((i) => i.status === "selected");
+  const pending = invitations.filter((i) => i.status === "selected" || i.status === "send_failed");
   if (!pending.length) throw new ValidationError("Select at least one supplier to invite.");
-  const policy = getPolicy(ctx.orgId);
+  const policy = await getPolicy(ctx.orgId);
+  if (policy.emergencyStop) throw new ValidationError("Emergency stop is active. Outbound messages are halted.");
   if (!policy.allowedChannels.includes("email")) throw new ValidationError("Email is not an authorized communication channel in your policy.");
-  const provider = activeEmailProvider();
-  const now = new Date().toISOString();
-  const notes: string[] = [];
+  let sent = 0;
+  const failures: string[] = [];
   for (const inv of pending) {
-    const contact = db().get<{ email: string | null }>("SELECT email FROM supplier_contacts WHERE org_id = ? AND supplier_id = ? ORDER BY verified DESC LIMIT 1", [ctx.orgId, inv.supplier_id]);
-    const res = await provider.send({ to: contact?.email ?? "unknown", subject: `RFQ ${event.reference}: ${event.title}`, body: event.rfq_text });
-    if (!res.ok) throw new ValidationError(res.note);
-    notes.push(res.note);
-    db().run("UPDATE supplier_invitations SET status = 'sent', sent_at = ? WHERE org_id = ? AND id = ?", [now, ctx.orgId, inv.id]);
-    addEvent(ctx.orgId, inv.supplier_id, "rfq", `RFQ ${event.reference} sent`, res.delivered ? "Delivered by email." : res.note, ctx.name, { type: "sourcing_event", id: eventId });
+    const contact = await db().get<{ email: string | null }>("SELECT email FROM supplier_contacts WHERE org_id = ? AND supplier_id = ? AND email IS NOT NULL AND email <> '' ORDER BY verified DESC, created_at LIMIT 1", [ctx.orgId, inv.supplier_id]);
+    const out = await sendEmail(ctx.orgId, { to: contact?.email ?? null, subject: `RFQ ${event.reference}: ${event.title}`, body: event.rfq_text });
+    const now = new Date().toISOString();
+    if (out.ok) {
+      sent++;
+      await db().run(
+        "UPDATE supplier_invitations SET status = 'sent', delivery_status = 'sent', delivery_error = NULL, to_address = ?, connection_id = ?, provider_message_id = ?, provider_thread_id = ?, sent_at = ? WHERE org_id = ? AND id = ?",
+        [contact!.email, out.connectionId, out.messageId, out.threadId, now, ctx.orgId, inv.id],
+      );
+      await addEvent(ctx.orgId, inv.supplier_id, "rfq", `RFQ ${event.reference} emailed`, `Sent from ${out.from} to ${contact!.email}.`, ctx.name, { type: "sourcing_event", id: eventId });
+    } else {
+      failures.push(`${inv.supplier_name ?? inv.supplier_id}: ${out.reason}`);
+      await db().run("UPDATE supplier_invitations SET status = 'send_failed', delivery_status = 'failed', delivery_error = ?, to_address = ?, connection_id = ? WHERE org_id = ? AND id = ?", [out.reason, contact?.email ?? null, out.connectionId, ctx.orgId, inv.id]);
+    }
   }
-  db().run("UPDATE sourcing_events SET status = 'collecting' WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.rfq_sent", entityType: "sourcing_event", entityId: eventId, authorization: "permission:communications.send", result: provider.key === "sandbox_email" ? "success (sandbox)" : "success", detail: { suppliers: pending.length, provider: provider.key } });
-  return { sent: pending.length, sandbox: provider.key === "sandbox_email", note: notes[0] };
+  if (sent) await db().run("UPDATE sourcing_events SET status = 'collecting' WHERE org_id = ? AND id = ? AND status = 'draft'", [ctx.orgId, eventId]);
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.rfq_sent", entityType: "sourcing_event", entityId: eventId, authorization: "permission:communications.send", result: failures.length ? (sent ? "partial" : "failed") : "success", detail: { sent, failed: failures.length, failures } });
+  return { sent, failed: failures.length, failures };
 }
 
 export const QuoteInputSchema = z.object({
@@ -297,8 +368,8 @@ export async function recordQuotation(ctx: Ctx, eventId: string, input: unknown)
   const parsed = QuoteInputSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
   const q = parsed.data;
-  getEvent(ctx, eventId);
-  if (!db().get("SELECT 1 FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, q.supplierId])) throw new NotFoundError("Supplier");
+  await getEvent(ctx, eventId);
+  if (!(await db().get("SELECT 1 FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, q.supplierId]))) throw new NotFoundError("Supplier");
   let extracted: Partial<Record<string, unknown>> = {};
   let source = "manual";
   const flags = q.rawText ? scanUntrustedText(q.rawText) : [];
@@ -308,7 +379,7 @@ export async function recordQuotation(ctx: Ctx, eventId: string, input: unknown)
   }
   const pick = <T,>(manual: T | null, key: string): T | null => (manual != null ? manual : ((extracted[key] as T | undefined) ?? null));
   const id = newId("quo");
-  db().run(
+  await db().run(
     `INSERT INTO quotations (id, org_id, event_id, supplier_id, unit_price, quantity, shipping, taxes_fees, moq, payment_terms, delivery_days, warranty_months, certifications, conditions, source, raw_text, flags, received_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
@@ -319,18 +390,18 @@ export async function recordQuotation(ctx: Ctx, eventId: string, input: unknown)
       q.conditions || ((extracted.conditions as string) ?? ""), source, q.rawText ?? null, json.str(flags), new Date().toISOString(),
     ],
   );
-  db().run("UPDATE supplier_invitations SET status = 'responded' WHERE org_id = ? AND event_id = ? AND supplier_id = ?", [ctx.orgId, eventId, q.supplierId]);
-  db().run("UPDATE sourcing_events SET status = CASE WHEN status IN ('draft','rfq_issued') THEN 'collecting' ELSE status END WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
-  addEvent(ctx.orgId, q.supplierId, "quotation", "Quotation recorded", flags.length ? `Security flags: ${flags.map((f) => f.code).join(", ")}` : "", ctx.name, { type: "sourcing_event", id: eventId });
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.quotation_recorded", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: flags.length ? "success (flagged)" : "success", detail: { source, flags: flags.map((f) => f.code) } });
+  await db().run("UPDATE supplier_invitations SET status = 'responded' WHERE org_id = ? AND event_id = ? AND supplier_id = ?", [ctx.orgId, eventId, q.supplierId]);
+  await db().run("UPDATE sourcing_events SET status = CASE WHEN status IN ('draft','rfq_issued') THEN 'collecting' ELSE status END WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
+  await addEvent(ctx.orgId, q.supplierId, "quotation", "Quotation recorded", flags.length ? `Security flags: ${flags.map((f) => f.code).join(", ")}` : "", ctx.name, { type: "sourcing_event", id: eventId });
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.quotation_recorded", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: flags.length ? "success (flagged)" : "success", detail: { source, flags: flags.map((f) => f.code) } });
   return { id, flags };
 }
 
-export function setEventStatus(ctx: Ctx, eventId: string, status: string) {
+export async function setEventStatus(ctx: Ctx, eventId: string, status: string) {
   assertCan(ctx, "sourcing.manage");
   if (!["draft", "collecting", "evaluating", "cancelled"].includes(status)) throw new ValidationError("Unknown status");
-  db().run("UPDATE sourcing_events SET status = ? WHERE org_id = ? AND id = ?", [status, ctx.orgId, eventId]);
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.status_changed", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: "success", detail: { status } });
+  await db().run("UPDATE sourcing_events SET status = ? WHERE org_id = ? AND id = ?", [status, ctx.orgId, eventId]);
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.status_changed", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: "success", detail: { status } });
 }
 
 export interface Comparison {
@@ -341,8 +412,8 @@ export interface Comparison {
   requirement: { maxLeadTimeDays: number | null; requiredCertifications: string[]; budgetTotal: number | null };
 }
 
-export function compareEvent(ctx: Ctx, eventId: string): Comparison {
-  const { request, quotations } = getEvent(ctx, eventId);
+export async function compareEvent(ctx: Ctx, eventId: string): Promise<Comparison> {
+  const { request, quotations } = await getEvent(ctx, eventId);
   const quantity = request.quantity;
   const inputs: QuoteInput[] = quotations.map((q) => ({
     id: q.id,
@@ -366,22 +437,23 @@ export function compareEvent(ctx: Ctx, eventId: string): Comparison {
 }
 
 /** Award creates an approval; it is not a commitment until approved. */
-export function requestAward(ctx: Ctx, eventId: string, supplierId: string, note: string) {
+export async function requestAward(ctx: Ctx, eventId: string, supplierId: string, note: string) {
   assertCan(ctx, "sourcing.manage");
-  const { event, request } = getEvent(ctx, eventId);
-  const cmp = compareEvent(ctx, eventId);
+  const { event, request } = await getEvent(ctx, eventId);
+  const cmp = await compareEvent(ctx, eventId);
   const row = cmp.rows.find((r) => r.supplierId === supplierId);
   if (!row) throw new ValidationError("That supplier has not submitted a proposal for this event.");
-  const existing = db().get("SELECT 1 FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending'", [ctx.orgId, eventId]);
+  const existing = await db().get("SELECT 1 FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending'", [ctx.orgId, eventId]);
   if (existing) throw new ValidationError("An award is already waiting for approval.");
   const top = cmp.rows.find((r) => r.rank === 1);
   const justification = note.trim() || (top && top.supplierId !== supplierId ? "" : "Ranked first in the comparison.");
   if (top && top.supplierId !== supplierId && note.trim().length < 10) throw new ValidationError("Explain why you are not awarding the top-ranked proposal.");
-  db().run(
-    `INSERT INTO approvals (id, org_id, kind, entity_type, entity_id, title, summary, amount, required_permission, requested_by, payload, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [newId("apr"), ctx.orgId, "award", "sourcing_event", eventId, `Award ${event.reference} to ${row.supplierName}`, `${request.title}. Landed cost ${row.landedCost != null ? `$${row.landedCost.toLocaleString("en-US")}` : "incomplete"}. ${justification}`, row.landedCost, "commitments.approve", ctx.userId, json.str({ supplierId, eventId }), new Date().toISOString()],
-  );
-  db().run("UPDATE sourcing_events SET status = 'evaluating' WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
-  recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.award_requested", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: "pending_approval", detail: { supplierId } });
+  await createApproval({
+    orgId: ctx.orgId, kind: "award", entityType: "sourcing_event", entityId: eventId,
+    title: `Award ${event.reference} to ${row.supplierName}`,
+    summary: `${request.title}. Landed cost ${row.landedCost != null ? `$${row.landedCost.toLocaleString("en-US")}` : "incomplete"}. ${justification}`,
+    amount: row.landedCost, requiredPermission: "commitments.approve", requestedBy: ctx.userId, requesterUserId: ctx.userId, payload: { supplierId, eventId },
+  });
+  await db().run("UPDATE sourcing_events SET status = 'evaluating' WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.award_requested", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: "pending_approval", detail: { supplierId } });
 }

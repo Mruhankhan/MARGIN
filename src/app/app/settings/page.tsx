@@ -1,16 +1,22 @@
 import Link from "next/link";
-import { requireCtx } from "@/server/auth/session";
+import { requireSession } from "@/server/auth/session";
+import { db } from "@/server/db/client";
 import { ROLES, PERMISSIONS } from "@/server/auth/rbac";
 import { llmConfigured } from "@/server/integrations/llm";
 import { usd } from "@/shared/money";
-import { PageHeader, Panel, Dl, Notice } from "@/components/ui";
+import { PageHeader, Panel, Dl } from "@/components/ui";
 import { ThemeToggle } from "@/components/client/shell";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const ctx = await requireCtx();
+  const session = await requireSession();
+  const ctx = session.ctx!;
   const role = ROLES[ctx.role];
+  const mailbox = await db().get<{ provider: string; email_address: string; status: string }>(
+    "SELECT provider, email_address, status FROM mail_connections WHERE org_id = ? AND is_default = 1 AND status <> 'disconnected'",
+    [ctx.orgId],
+  );
   return (
     <>
       <PageHeader title="Settings" sub="Your account, your workspace and how Margin is running." />
@@ -21,20 +27,20 @@ export default async function SettingsPage() {
               ["Name", ctx.name],
               ["Title", ctx.title],
               ["Email", ctx.email],
+              ["Sign-in", `Google (${session.account.email})`],
               ["Role", role?.name ?? ctx.role],
               ["Approval limit", ctx.approvalLimit ? usd(ctx.approvalLimit) : "None"],
             ]}
           />
-          <p className="small ink2 mt-3">Roles and limits are changed by an administrator. Self-service profile editing is not built yet.</p>
+          <p className="small ink2 mt-3">Your name and email come from your Google account. Roles and approval limits are changed by another administrator on the People page.</p>
         </Panel>
         <Panel title="Workspace">
           <Dl
             items={[
               ["Organization", ctx.orgName],
-              ["Type", ctx.isDemoOrg ? "Demonstration workspace with fictional data" : "Production workspace"],
-              ["Language understanding", llmConfigured() ? "Claude via the Anthropic API, with deterministic fallback" : "Deterministic rules (ANTHROPIC_API_KEY or MERIDIAN_MODEL is not set)"],
-              ["Outbound email", "Sandbox outbox, nothing is delivered"],
-              ["Data storage", "SQLite on this server"],
+              ["Language understanding", llmConfigured() ? "Claude via the Anthropic API, with deterministic fallback" : "Deterministic rules (ANTHROPIC_API_KEY or MARGIN_MODEL is not set)"],
+              ["Supplier email", mailbox ? `${mailbox.provider === "gmail" ? "Gmail" : "Outlook"} mailbox ${mailbox.email_address}${mailbox.status === "error" ? " (needs reconnecting)" : ""}` : "No mailbox connected: messages to suppliers are not sent"],
+              ["Data storage", "PostgreSQL"],
             ]}
           />
           <p className="small ink2 mt-3">
@@ -55,13 +61,6 @@ export default async function SettingsPage() {
           </ul>
         </Panel>
       </div>
-      {ctx.isDemoOrg ? (
-        <div className="mt-4">
-          <Notice tone="info" title="About the demonstration workspace">
-            Halden Fabrication Co. and every supplier, person, price and message in it are fictional. Supplier replies marked simulated were produced by a demo supplier model. To reset the data, an operator runs npm run db:reset on the server.
-          </Notice>
-        </div>
-      ) : null}
     </>
   );
 }

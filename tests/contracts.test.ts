@@ -3,7 +3,7 @@ import { analyzeContract, renewalNoticeDeadline } from "@/server/domain/contract
 
 const ctx = { maxContractMonths: 12, permittedPaymentTerms: ["Net 30", "Net 45"], prohibitedClauses: ["exclusivity", "auto_renewal", "advance_payment"] as ("exclusivity" | "auto_renewal" | "advance_payment")[] };
 const text = `SUPPLY AGREEMENT
-1. Parties. This Agreement is entered into between Halden Fabrication Co. ("Buyer") and Northgate Precision Components ("Supplier").
+1. Parties. This Agreement is entered into between Fixture Manufacturing A ("Buyer") and Northgate Precision Components ("Supplier").
 2. Term. The Agreement has a term of twenty-four (24) months commencing on the Effective Date.
 3. Pricing. Supplier shall supply housings at $11.20 per unit.
 4. Exclusivity. Buyer shall purchase housings exclusively from Supplier and shall not purchase equivalent goods from any third party.
@@ -13,7 +13,7 @@ const text = `SUPPLY AGREEMENT
 describe("contract intelligence", () => {
   const a = analyzeContract(text, ctx);
   it("extracts key fields", () => {
-    expect(a.fields.parties[0]).toMatch(/Halden/);
+    expect(a.fields.parties[0]).toMatch(/Fixture Manufacturing A/);
     expect(a.fields.termMonths).toBe(24);
     expect(a.fields.autoRenewal).toBe(true);
     expect(a.fields.renewalNoticeDays).toBe(90);

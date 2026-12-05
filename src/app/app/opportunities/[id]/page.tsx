@@ -13,7 +13,7 @@ import { setOpportunityStatusAction, recordSavingsAction } from "../../actions/o
 export default async function OpportunityPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
   const { id } = await params;
-  const o = loadOr404(() => getOpportunity(ctx, id));
+  const o = await loadOr404(() => getOpportunity(ctx, id));
   const manage = can(ctx, "negotiations.manage");
   return (
     <>

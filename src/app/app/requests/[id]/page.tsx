@@ -5,7 +5,7 @@ import { can } from "@/server/services/context";
 import { listAudit } from "@/server/services/audit";
 import { usd, num } from "@/shared/money";
 import { fmtDate, relative } from "@/shared/dates";
-import { PageHeader, Panel, StatusBadge, Dl, Empty, statusLabel } from "@/components/ui";
+import { PageHeader, Panel, StatusBadge, Dl, Empty } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/client/action-form";
 import { loadOr404 } from "@/components/server/load";
 import { actionLabel } from "@/components/labels";
@@ -14,8 +14,8 @@ import { createEventAction, setRequestStatusAction } from "../../actions/procure
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
   const { id } = await params;
-  const { request: r, items, events, negotiations } = loadOr404(() => getRequest(ctx, id));
-  const history = listAudit(ctx, { entityId: id, limit: 30 });
+  const { request: r, items, events, negotiations } = await loadOr404(() => getRequest(ctx, id));
+  const history = await listAudit(ctx, { entityId: id, limit: 30 });
   const canSource = can(ctx, "sourcing.manage");
   const open = !["closed", "cancelled"].includes(r.status);
   return (
@@ -135,23 +135,47 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               ))}
             </ul>
           </Panel>
-          {can(ctx, "requests.create") ? (
-            <Panel title="Status">
-              <ActionForm action={setRequestStatusAction}>
-                <input type="hidden" name="id" value={r.id} />
-                <div className="row">
-                  <select className="select" name="status" defaultValue={r.status} aria-label="Request status">
-                    {["submitted", "sourcing", "negotiating", "awarded", "closed", "cancelled"].map((s) => (
-                      <option key={s} value={s}>
-                        {statusLabel(s)}
-                      </option>
-                    ))}
-                  </select>
-                  <Submit variant="default">Update</Submit>
-                </div>
-              </ActionForm>
-            </Panel>
-          ) : null}
+          <Panel title="Approval">
+            <p className="small ink2">
+              {r.status === "pending_approval"
+                ? "Waiting for someone whose approval limit covers the estimated value. Sourcing can start once it's approved."
+                : r.status === "rejected"
+                  ? "Rejected. The approver's reason is in the history below. You can reopen it to route it again."
+                  : r.status === "cancelled"
+                    ? "Cancelled."
+                    : "Approved under your organization's rules."}
+            </p>
+            {r.approval_id && r.status === "pending_approval" ? (
+              <Link className="link small" href={`/app/approvals?focus=${r.approval_id}`}>
+                Open the approval
+              </Link>
+            ) : null}
+            {can(ctx, "requests.create") && (r.requester_id === ctx.userId || can(ctx, "sourcing.manage")) ? (
+              <div className="row mt-3" style={{ gap: 8, flexWrap: "wrap" }}>
+                {!["awarded", "closed", "cancelled"].includes(r.status) ? (
+                  <ActionForm action={setRequestStatusAction} inline confirm="Cancel this request? Any pending approval is withdrawn.">
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="action" value="cancel" />
+                    <Submit size="sm" variant="ghost">Cancel request</Submit>
+                  </ActionForm>
+                ) : null}
+                {["cancelled", "rejected"].includes(r.status) ? (
+                  <ActionForm action={setRequestStatusAction} inline>
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="action" value="reopen" />
+                    <Submit size="sm" variant="default">Reopen</Submit>
+                  </ActionForm>
+                ) : null}
+                {r.status === "awarded" ? (
+                  <ActionForm action={setRequestStatusAction} inline>
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="action" value="close" />
+                    <Submit size="sm" variant="default">Mark complete</Submit>
+                  </ActionForm>
+                ) : null}
+              </div>
+            ) : null}
+          </Panel>
           <Panel title="History" flush>
             {history.length ? (
               <ul className="timeline" style={{ padding: "16px 16px 0" }}>

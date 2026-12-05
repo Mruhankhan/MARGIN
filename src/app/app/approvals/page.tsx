@@ -18,6 +18,7 @@ const KIND: Record<string, string> = {
   accept_offer: "Accept offer",
   contract_execution: "Execute contract",
   purchase_order: "Purchase order",
+  purchase_request: "Purchase request",
   award: "Award",
 };
 
@@ -31,8 +32,16 @@ const HREF: Record<string, string> = {
 export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const ctx = await requireCtx();
   const { view = "pending" } = await searchParams;
-  const items = listApprovals(ctx, view === "decided" ? "decided" : "pending");
-  const pendingCount = listApprovals(ctx, "pending").length;
+  const items = await listApprovals(ctx, view === "decided" ? "decided" : "pending");
+  const drafts = await Promise.all(
+    items.map((a) => {
+      const messageId = json.parse<Record<string, unknown>>(a.payload, {}).messageId;
+      return a.kind === "send_message" && messageId
+        ? db().get<{ body: string; subject: string | null }>("SELECT body, subject FROM negotiation_messages WHERE org_id = ? AND id = ?", [ctx.orgId, String(messageId)])
+        : Promise.resolve(null);
+    }),
+  );
+  const pendingCount = (await listApprovals(ctx, "pending")).length;
   return (
     <>
       <PageHeader
@@ -52,15 +61,12 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
         </Panel>
       ) : (
         <div className="stack">
-          {items.map((a) => {
+          {items.map((a, i) => {
             const payload = json.parse<Record<string, unknown>>(a.payload, {});
-            const draft =
-              a.kind === "send_message" && payload.messageId
-                ? db().get<{ body: string; subject: string | null }>("SELECT body, subject FROM negotiation_messages WHERE org_id = ? AND id = ?", [ctx.orgId, String(payload.messageId)])
-                : null;
+            const draft = drafts[i];
             const hasPermission = can(ctx, a.required_permission as Permission);
-            const ownRequest = a.requested_by === ctx.userId || payload.requestedByUser === ctx.userId;
-            const overLimit = ["accept_offer", "contract_execution", "purchase_order", "award", "policy_exception"].includes(a.kind) && a.amount != null && a.amount > ctx.approvalLimit;
+            const ownRequest = a.requester_user_id === ctx.userId || a.requested_by === ctx.userId || payload.requestedByUser === ctx.userId;
+            const overLimit = ["accept_offer", "contract_execution", "purchase_order", "award", "policy_exception", "purchase_request"].includes(a.kind) && a.amount != null && a.amount > ctx.approvalLimit;
             const blockedReason = !hasPermission
               ? `Needs the ${a.required_permission} permission, which your role does not have.`
               : ownRequest
@@ -123,8 +129,6 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                           </Submit>
                         </div>
                       </ActionForm>
-                    ) : ctx.isDemoOrg ? (
-                      <p className="small ink2">Use the user menu in the top bar to act as another demo user, such as Priya Shah (Finance Director).</p>
                     ) : null}
                   </div>
                 ) : (

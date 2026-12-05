@@ -16,7 +16,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
   const ctx = await requireCtx();
   const { id } = await params;
   const { view = "clauses" } = await searchParams;
-  const d = loadOr404(() => getContract(ctx, id));
+  const d = await loadOr404(() => getContract(ctx, id));
   const c = d.contract;
   const manage = can(ctx, "contracts.manage");
   const violations = d.clauses.filter((cl) => cl.policy_violation && !["resolved", "accepted"].includes(cl.review_status));
@@ -65,7 +65,6 @@ export default async function ContractPage({ params, searchParams }: { params: P
           </Notice>
         </div>
       ) : null}
-      {c.is_demo ? <p className="xs mb-4" style={{ color: "var(--copper)" }}>Fictional contract in the demonstration workspace.</p> : null}
 
       <div className="grid-main-aside">
         <div style={{ minWidth: 0 }}>
@@ -144,7 +143,16 @@ export default async function ContractPage({ params, searchParams }: { params: P
                 ["Notice deadline", d.noticeDeadline ? <strong key="nd" style={{ color: "var(--copper)" }}>{fmtDate(d.noticeDeadline)}</strong> : "—"],
                 ["Payment terms", c.payment_terms ?? "Not found"],
                 ["Value", usd(c.value)],
-                ["Source file", c.file_name ?? "Entered directly"],
+                [
+                  "Source file",
+                  c.document_id ? (
+                    <a key="file" className="link" href={`/app/documents/${c.document_id}`}>
+                      {c.file_name ?? "Download"}
+                    </a>
+                  ) : (
+                    c.file_name ?? "Entered directly"
+                  ),
+                ],
               ]}
             />
           </Panel>

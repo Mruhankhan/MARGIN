@@ -16,11 +16,11 @@ export interface AuditInput {
 }
 
 /** Every consequential action records actor, authorization basis and result. */
-export function recordAudit(a: AuditInput): void {
+export async function recordAudit(a: AuditInput): Promise<void> {
   const actorId = a.actor.type === "user" ? a.actor.ctx.userId : a.actor.type === "agent" ? a.actor.agent : "system";
   const label = a.actor.type === "user" ? a.actor.ctx.name : a.actor.type === "agent" ? a.actor.agent : "Margin";
-  db().run(
-    `INSERT INTO audit_events (id, org_id, actor_type, actor_id, actor_label, action, entity_type, entity_id, authorization, result, detail, created_at)
+  await db().run(
+    `INSERT INTO audit_events (id, org_id, actor_type, actor_id, actor_label, action, entity_type, entity_id, authorization_basis, result, detail, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     [newId("aud"), a.orgId, a.actor.type, actorId, label, a.action, a.entityType ?? null, a.entityId ?? null, a.authorization, a.result, json.str(a.detail ?? {}), new Date().toISOString()],
   );
@@ -39,7 +39,7 @@ export interface AuditRow {
   created_at: string;
 }
 
-export function listAudit(ctx: Ctx, opts: { entityId?: string; limit?: number; actorType?: string } = {}): AuditRow[] {
+export async function listAudit(ctx: Ctx, opts: { entityId?: string; limit?: number; actorType?: string } = {}): Promise<AuditRow[]> {
   const where = ["org_id = ?"];
   const params: (string | number)[] = [ctx.orgId];
   if (opts.entityId) {
@@ -51,5 +51,5 @@ export function listAudit(ctx: Ctx, opts: { entityId?: string; limit?: number; a
     params.push(opts.actorType);
   }
   params.push(opts.limit ?? 200);
-  return db().all<AuditRow>(`SELECT * FROM audit_events WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, params);
+  return db().all<AuditRow>(`SELECT id, actor_type, actor_id, actor_label, action, entity_type, entity_id, authorization_basis AS authorization, result, detail, created_at FROM audit_events WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT ?`, params);
 }

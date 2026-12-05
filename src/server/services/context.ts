@@ -6,7 +6,8 @@ export interface Ctx {
   userId: string;
   orgId: string;
   orgName: string;
-  isDemoOrg: boolean;
+  /** The signed-in Google identity, when the context comes from a session. */
+  accountId: string | null;
   name: string;
   email: string;
   title: string | null;
@@ -42,10 +43,16 @@ export function assertCan(ctx: Ctx, permission: Permission): void {
   if (!can(ctx, permission)) throw new ForbiddenError(`Your role (${ctx.role.replace(/_/g, " ")}) does not include "${permission}".`);
 }
 
-export function ctxForUser(userId: string): Ctx | null {
-  const row = db().get<{ id: string; org_id: string; name: string; email: string; title: string | null; role: string; approval_limit: number; org_name: string; is_demo: number }>(
-    `SELECT u.id, u.org_id, u.name, u.email, u.title, u.role, u.approval_limit, o.name AS org_name, o.is_demo
-     FROM users u JOIN organizations o ON o.id = u.org_id WHERE u.id = ?`,
+/**
+ * Builds the context for an organization membership. Returns null unless the
+ * membership is active and its login identity (if any) is not disabled, so a
+ * suspended or removed member loses access on their next request.
+ */
+export async function ctxForUser(userId: string): Promise<Ctx | null> {
+  const row = await db().get<{ id: string; org_id: string; account_id: string | null; name: string; email: string; title: string | null; role: string; approval_limit: number; org_name: string }>(
+    `SELECT u.id, u.org_id, u.account_id, u.name, u.email, u.title, u.role, u.approval_limit, o.name AS org_name
+     FROM users u JOIN organizations o ON o.id = u.org_id LEFT JOIN accounts a ON a.id = u.account_id
+     WHERE u.id = ? AND u.status = 'active' AND (u.account_id IS NULL OR a.disabled_at IS NULL)`,
     [userId],
   );
   if (!row) return null;
@@ -53,7 +60,7 @@ export function ctxForUser(userId: string): Ctx | null {
     userId: row.id,
     orgId: row.org_id,
     orgName: row.org_name,
-    isDemoOrg: Boolean(row.is_demo),
+    accountId: row.account_id,
     name: row.name,
     email: row.email,
     title: row.title,

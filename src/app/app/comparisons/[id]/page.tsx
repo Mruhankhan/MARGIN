@@ -14,10 +14,10 @@ import { requestAwardAction } from "../../actions/procurement";
 export default async function ComparisonPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
   const { id } = await params;
-  const { event: e, request: r } = loadOr404(() => getEvent(ctx, id));
-  const cmp = compareEvent(ctx, id);
+  const { event: e, request: r } = await loadOr404(() => getEvent(ctx, id));
+  const cmp = await compareEvent(ctx, id);
   const rows = [...cmp.rows].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
-  const pendingAward = db().get<{ title: string }>("SELECT title FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending'", [ctx.orgId, id]);
+  const pendingAward = await db().get<{ title: string }>("SELECT title FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending'", [ctx.orgId, id]);
   const canAward = can(ctx, "sourcing.manage") && !pendingAward && !["awarded", "cancelled"].includes(e.status);
   const costRows = rows.filter((x) => x.landedCost != null).map((x) => ({ label: x.supplierName, value: x.landedCost! }));
   const weightText = Object.entries(COMPARISON_WEIGHTS)

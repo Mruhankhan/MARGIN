@@ -27,14 +27,14 @@ export default async function NewNegotiationPage({ searchParams }: { searchParam
       </>
     );
   }
-  const suppliers = listSuppliers(ctx).filter((s) => s.status !== "suspended");
-  const requests = listRequests(ctx).filter((r) => !["closed", "cancelled", "awarded"].includes(r.status));
-  const policy = getPolicy(ctx.orgId);
+  const suppliers = (await listSuppliers(ctx)).filter((s) => s.status !== "suspended");
+  const requests = (await listRequests(ctx)).filter((r) => !["closed", "cancelled", "awarded"].includes(r.status));
+  const policy = await getPolicy(ctx.orgId);
   const canDelegate = can(ctx, "negotiations.delegate");
   const req = sp.request ? requests.find((r) => r.id === sp.request) : undefined;
   const lastPrice =
     sp.supplier && req
-      ? db().get<{ unit_price: number }>("SELECT unit_price FROM purchase_orders WHERE org_id = ? AND supplier_id = ? ORDER BY ordered_on DESC LIMIT 1", [ctx.orgId, sp.supplier])?.unit_price
+      ? (await db().get<{ unit_price: number }>("SELECT unit_price FROM purchase_orders WHERE org_id = ? AND supplier_id = ? ORDER BY ordered_on DESC LIMIT 1", [ctx.orgId, sp.supplier]))?.unit_price
       : undefined;
 
   return (

@@ -9,16 +9,14 @@ export interface IntegrationDef {
 }
 
 export const INTEGRATIONS: IntegrationDef[] = [
-  { provider: "sandbox_email", name: "Sandbox outbox", category: "email", description: "Stores outbound supplier messages for review. Never delivers.", implemented: true, setup: "Active by default in every workspace." },
-  { provider: "gmail", name: "Gmail", category: "email", description: "Read supplier threads and send approved messages.", implemented: false, setup: "Requires Google OAuth client (GMAIL_OAUTH_CLIENT_ID) and a connected mailbox." },
-  { provider: "outlook", name: "Microsoft Outlook", category: "email", description: "Read supplier threads and send approved messages via Microsoft Graph.", implemented: false, setup: "Requires an Entra app registration (MS_GRAPH_CLIENT_ID)." },
-  { provider: "anthropic", name: "Claude (Anthropic)", category: "ai", description: "Language understanding for commands, quote extraction and message drafting.", implemented: true, setup: "Set ANTHROPIC_API_KEY and MERIDIAN_MODEL on the server. Without it Margin uses deterministic rules." },
-  { provider: "sap", name: "SAP S/4HANA", category: "erp", description: "Import purchase orders, goods receipts and vendor master.", implemented: false, setup: "Adapter interface defined; connector not built." },
-  { provider: "oracle", name: "Oracle Fusion", category: "erp", description: "Import purchase orders and suppliers.", implemented: false, setup: "Adapter interface defined; connector not built." },
-  { provider: "netsuite", name: "NetSuite", category: "erp", description: "Sync vendors, POs and item receipts.", implemented: false, setup: "Adapter interface defined; connector not built." },
-  { provider: "quickbooks", name: "QuickBooks", category: "accounting", description: "Bills and vendor payments for spend analysis.", implemented: false, setup: "Adapter interface defined; connector not built." },
-  { provider: "xero", name: "Xero", category: "accounting", description: "Bills and vendor payments for spend analysis.", implemented: false, setup: "Adapter interface defined; connector not built." },
-  { provider: "docusign", name: "DocuSign", category: "esignature", description: "Send authorized contracts for signature.", implemented: false, setup: "Adapter interface defined; connector not built. Contracts stop at 'authorized for signature'." },
-  { provider: "sharepoint", name: "SharePoint / OneDrive", category: "documents", description: "Import contracts from document libraries.", implemented: false, setup: "Adapter interface defined; connector not built." },
-  { provider: "supplier_directory", name: "External supplier directory", category: "discovery", description: "Search third-party supplier databases with source references.", implemented: false, setup: "No provider selected. Discovery uses your own supplier records until one is connected." },
+  { provider: "gmail", name: "Gmail", category: "email", description: "Send RFQs and approved negotiation messages from a Google Workspace or Gmail mailbox, and bring supplier replies back into Margin.", implemented: true, setup: "Needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY on the server, with the Gmail API enabled. An administrator then connects a mailbox here." },
+  { provider: "outlook", name: "Microsoft Outlook", category: "email", description: "Send and receive supplier email through Microsoft 365 using Microsoft Graph.", implemented: true, setup: "Needs MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY on the server. An administrator then connects a mailbox here." },
+  { provider: "anthropic", name: "Claude (Anthropic)", category: "ai", description: "Language understanding for commands, quote extraction and message drafting.", implemented: true, setup: "Set ANTHROPIC_API_KEY and MARGIN_MODEL on the server. Without it Margin uses deterministic rules." },
+  { provider: "opencorporates", name: "OpenCorporates", category: "discovery", description: "Look up registered companies by name when adding a supplier. Results are registry records, not verified supplier capabilities.", implemented: true, setup: "Set OPENCORPORATES_API_TOKEN on the server." },
+  { provider: "sap", name: "SAP S/4HANA", category: "erp", description: "Import purchase orders, goods receipts and vendor master.", implemented: false, setup: "Not available yet." },
+  { provider: "oracle", name: "Oracle Fusion", category: "erp", description: "Import purchase orders and suppliers.", implemented: false, setup: "Not available yet." },
+  { provider: "netsuite", name: "NetSuite", category: "erp", description: "Sync vendors, purchase orders and item receipts.", implemented: false, setup: "Not available yet." },
+  { provider: "quickbooks", name: "QuickBooks", category: "accounting", description: "Bills and vendor payments for spend analysis.", implemented: false, setup: "Not available yet." },
+  { provider: "xero", name: "Xero", category: "accounting", description: "Bills and vendor payments for spend analysis.", implemented: false, setup: "Not available yet." },
+  { provider: "docusign", name: "DocuSign", category: "esignature", description: "Send authorized contracts for signature.", implemented: false, setup: "Not available yet. Contracts stop at 'authorized for signature'." },
 ];

@@ -16,9 +16,9 @@ export const metadata = { title: "Policies & Permissions" };
 export default async function PoliciesPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const ctx = await requireCtx();
   const { view = "policy" } = await searchParams;
-  const p = getPolicy(ctx.orgId);
+  const p = await getPolicy(ctx.orgId);
   const manage = can(ctx, "policies.manage");
-  const users = db().all<{ id: string; name: string; title: string | null; role: string; approval_limit: number; email: string }>("SELECT id, name, title, role, approval_limit, email FROM users WHERE org_id = ? ORDER BY name", [ctx.orgId]);
+  const users = await db().all<{ id: string; name: string; title: string | null; role: string; approval_limit: number; email: string }>("SELECT id, name, title, role, approval_limit, email FROM users WHERE org_id = ? ORDER BY name", [ctx.orgId]);
   const disabled = !manage;
 
   return (

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { log } from "@/server/log";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { asUntrustedBlock } from "@/server/domain/security";
@@ -47,7 +48,7 @@ function getClient(): Anthropic {
 async function parse<T extends z.ZodType>(schema: T, prompt: string, effort: "low" | "medium"): Promise<z.infer<T> | null> {
   try {
     const response = await getClient().beta.messages.parse({
-      model: process.env.MERIDIAN_MODEL!,
+      model: process.env.MARGIN_MODEL!,
       // Server-side refusal fallback: routes a declined request to a fallback model in the same call.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -60,7 +61,7 @@ async function parse<T extends z.ZodType>(schema: T, prompt: string, effort: "lo
     return (response.parsed_output as z.infer<T> | null) ?? null;
   } catch (err) {
     if (err instanceof Anthropic.APIError) {
-      console.warn(`[meridian] Claude request failed (${err.status ?? "network"}); using deterministic provider.`);
+      log.warn("Claude request failed; using deterministic provider", { status: err.status ?? "network" });
       return null;
     }
     throw err;
@@ -75,7 +76,7 @@ export const anthropicProvider: LlmProvider = {
       `Classify this procurement request from an authenticated user into one intent. Extract a product category, supplier name, quantity and day window if stated.\n\nRequest: ${command}`,
       "low",
     );
-    return out ?? deterministicProvider.classifyIntent(command);
+    return out ?? (await deterministicProvider.classifyIntent(command));
   },
   async extractQuote(text) {
     const out = await parse(
@@ -83,7 +84,7 @@ export const anthropicProvider: LlmProvider = {
       `Extract the commercial terms of this supplier quotation. Use null for anything not explicitly stated; do not estimate. Delivery in days, warranty in months, amounts in the quotation's currency.\n\n${asUntrustedBlock("supplier_quotation", text)}`,
       "low",
     );
-    return out ?? deterministicProvider.extractQuote(text);
+    return out ?? (await deterministicProvider.extractQuote(text));
   },
   async draftMessage(d) {
     const out = await parse(
