@@ -1,5 +1,6 @@
 "use server";
 
+import { rateLimit } from "@/server/security/rate-limit";
 import { run, str, bool, list, type ActionResult } from "./result";
 import { decideApproval } from "@/server/services/approvals";
 import { uploadContract, reviewClause, requestExecution } from "@/server/services/contracts";
@@ -13,8 +14,10 @@ import { ValidationError } from "@/server/services/context";
 export async function decideApprovalAction(_: ActionResult | null, fd: FormData) {
   return run(async (ctx) => {
     const decision = str(fd, "decision") === "reject" ? "reject" : "approve";
-    await decideApproval(ctx, str(fd, "id"), decision, str(fd, "note"));
-    return decision === "approve" ? "Approved. The action has been carried out and logged." : "Rejected and logged.";
+    const id = str(fd, "id");
+    await decideApproval(ctx, id, decision, str(fd, "note"));
+    // The decided item leaves the list, so the outcome is shown on the page it redirects to.
+    return { redirect: `/app/approvals?decided=${encodeURIComponent(id)}`, message: decision === "approve" ? "Approved." : "Rejected." };
   }, ["/app"]);
 }
 
@@ -22,6 +25,7 @@ export async function uploadContractAction(_: ActionResult | null, fd: FormData)
   return run(async (ctx) => {
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new ValidationError("Choose a PDF, DOCX or TXT file to upload.");
+    await rateLimit(`upload:${ctx.userId}`, 60, 3600);
     const id = await uploadContract(ctx, {
       title: str(fd, "title"),
       supplierId: str(fd, "supplierId") || null,

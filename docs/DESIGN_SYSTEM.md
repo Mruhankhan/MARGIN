@@ -17,7 +17,7 @@ Margin should feel like a well-kept commercial ledger rather than a generic dash
 
 ## Colour
 
-Light is the default. Dark is a separately chosen palette, not an inversion. It is set by `html[data-theme="dark"]`, chosen in the top bar or Settings, and stored in `localStorage` under `meridian-theme`.
+Light is the default. Dark is a separately chosen palette, not an inversion. It is set by `html[data-theme="dark"]`, chosen in the top bar or Settings, and stored in `localStorage` under `margin-theme`.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|

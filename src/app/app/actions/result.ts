@@ -1,5 +1,6 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireCtx } from "@/server/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError, type Ctx } from "@/server/services/context";
 import { InvalidTransitionError } from "@/server/domain/negotiation";
@@ -23,11 +24,13 @@ type Out = void | string | { message?: string; redirect?: string; data?: unknown
  */
 export async function run(fn: (ctx: Ctx) => Out | Promise<Out>, revalidate: string[] = []): Promise<ActionResult> {
   const ctx = await requireCtx();
+  let goTo: string | undefined;
   try {
     const out = await fn(ctx);
     for (const p of revalidate) revalidatePath(p, "layout");
     if (typeof out === "string") return { ok: true, message: out };
-    return { ok: true, ...(out ?? {}) };
+    if (!out?.redirect) return { ok: true, ...(out ?? {}) };
+    goTo = out.redirect;
   } catch (err) {
     if (err instanceof ForbiddenError || err instanceof ValidationError || err instanceof NotFoundError || err instanceof InvalidTransitionError || err instanceof RateLimitError || err instanceof InvitationError) {
       return { ok: false, error: err.message };
@@ -35,6 +38,8 @@ export async function run(fn: (ctx: Ctx) => Out | Promise<Out>, revalidate: stri
     log.error("server action failed", err, { orgId: ctx.orgId, userId: ctx.userId });
     return { ok: false, error: "Something went wrong on the server. Try again; if it keeps happening, contact your administrator." };
   }
+  // Navigate on the server, outside the try block (redirect works by throwing).
+  redirect(goTo as string);
 }
 
 export const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();

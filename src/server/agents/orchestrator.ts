@@ -5,6 +5,7 @@
  * financial step is routed through the policy engine and approvals.
  */
 import { db, json } from "@/server/db/client";
+import { rateLimit } from "@/server/security/rate-limit";
 import { newId } from "@/shared/ids";
 import { llm } from "@/server/integrations/llm";
 import type { IntentResult } from "@/server/integrations/llm/types";
@@ -34,22 +35,12 @@ export interface RunResult {
   provider: string;
 }
 
-const hits = new Map<string, number[]>();
-/** Simple per-user rate limit: 20 commands per 10 minutes. */
-function rateLimit(userId: string) {
-  const now = Date.now();
-  const recent = (hits.get(userId) ?? []).filter((t) => now - t < 600_000);
-  if (recent.length >= 20) throw new ValidationError("Too many AI commands in a short time. Try again in a few minutes.");
-  recent.push(now);
-  hits.set(userId, recent);
-}
-
 export async function runCommand(ctx: Ctx, command: string): Promise<RunResult> {
   assertCan(ctx, "agents.run");
   const text = command.trim();
   if (text.length < 4) throw new ValidationError("Describe what you want Margin to do.");
   if (text.length > 1000) throw new ValidationError("Keep commands under 1,000 characters.");
-  rateLimit(ctx.userId);
+  await rateLimit(`agent-command:${ctx.userId}`, 20, 600); // stored in the database, so it holds across server instances
   const provider = llm();
   const intent = await provider.classifyIntent(text);
   const steps: Step[] = [{ agent: "orchestrator", title: "Interpreted request", output: intent.interpretation }];

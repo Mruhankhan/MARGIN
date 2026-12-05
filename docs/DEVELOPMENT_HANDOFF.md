@@ -5,104 +5,112 @@ Status as of December 2026. This document describes what is built, how it fits t
 ## Stack
 
 - Next.js 15 (App Router), React 19, TypeScript in strict mode
-- SQLite through Node's built-in `node:sqlite` (Node 22.5 or later). It is externalised in `next.config.ts`.
-- zod for every input boundary, vitest for tests
+- PostgreSQL through `pg` in production. Local development without `DATABASE_URL` and the default test run use PGlite, an embedded PostgreSQL, so every environment runs the same SQL dialect.
+- `openid-client` for Google sign-in
+- zod at every input boundary, vitest for tests, Playwright for the browser test
 - Optional Anthropic SDK for language tasks, with a deterministic fallback for every call
 
 ## Layout
 
 ```
 src/
+  middleware.ts            Security headers and CSP nonces; turns away /app requests without a session cookie
   app/
     page.tsx               Marketing site
-    login/, demo/          Sign-in and demo request
-    app/                   The application (gated by middleware.ts and requireCtx)
+    login/, signup/        Google sign-in pages
+    auth/google/           OAuth start and callback routes; auth/signout
+    onboarding/            Create an organization (first sign-in without an invitation)
+    invite/[token]/        Accept an invitation
+    select-organization/   Choose between organizations when a person belongs to several
+    api/health, api/cron/  Health check; scheduled mail sync
+    app/                   The application
       actions/             Server actions, one file per area; all go through run() in result.ts
       <area>/page.tsx      One folder per navigation item
-      reports/export/      CSV export route
-  components/
-    ui.tsx                 Server-safe primitives (Panel, Badge, Metric, Notice, Provenance...)
-    client/                Client components: DataTable, ActionForm, charts, shell, site nav, public forms
+      documents/[id]/      Authorized file download
+      integrations/mail/   Mailbox OAuth connect and callback routes
+      reports/export/      CSV export
+  components/              ui.tsx (server-safe primitives), client/ (forms, tables, charts, shell)
   server/
-    db/                    schema.ts, client.ts (db() helper), seed.ts (fictional demo data)
-    auth/                  password hashing, sessions, RBAC (rbac.ts)
-    domain/                Pure logic, no I/O: policy, negotiation, scoring, comparison, contracts,
-                           quotes, opportunities, security
-    services/              Data access + permission checks; every function takes a Ctx
+    db/                    client.ts (Db interface, pg and PGlite drivers, transactions), migrations/
+    auth/                  google.ts (OIDC), session.ts, rbac.ts (roles and permissions)
+    security/              crypto.ts (sealing, AES-GCM), rate-limit.ts, origin.ts
+    domain/                Pure logic, no I/O: policy, negotiation, scoring, comparison, contracts, quotes, opportunities, security
+    services/              Data access plus permission checks; every function takes a Ctx
     agents/                Agent registry and the command orchestrator
-    integrations/          LLM providers (anthropic, deterministic), sandbox email, connector registry
+    integrations/          llm/ (anthropic, deterministic), mail/ (Gmail, Outlook), discovery/ (OpenCorporates), registry.ts
   styles/                  app.css (application), site.css (marketing and auth)
-tests/                     vitest suites against an in-memory seeded database
-scripts/reset-db.ts        npm run db:reset
+tests/                     vitest suites; fixtures/ holds test-only data; fake-oidc.ts and fake-gmail.ts stand in for Google
+e2e/smoke.ts               Browser test of the production build
+scripts/                   migrate.ts, reset-db.ts
 ```
+
+## Accounts, organizations and sessions
+
+- **Sign-in:** Google OpenID Connect only, through `openid-client`: authorization code with PKCE, `state` and `nonce`. The in-flight values live in a sealed, HttpOnly cookie that expires after 10 minutes. Only verified Google emails are accepted.
+- **Identities:** a login identity is an `accounts` row keyed by Google's `sub`, so the same person can't end up with two accounts, and a second Google account can't claim an address that's already registered. A membership in an organization is a `users` row, unique per organization.
+- **Joining:** a new account with no invitation goes to onboarding and creates its own organization as its administrator. It never joins an existing organization by email domain or any other guess. Everyone else joins by invitation.
+- **Invitations:** the token is random, stored only as a hash, single use, tied to the invited email and expires after 7 days. If a mailbox is connected the invitation is emailed; otherwise the link is shown for the inviter to send.
+- **Sessions:** the cookie holds a random token; the database holds its SHA-256 hash. Sessions expire after 7 idle days and 30 days at most. Each request reloads the membership, so suspending or removing someone takes effect on their next request.
+
+## Roles and approvals
+
+| Role | Can do |
+|---|---|
+| Administrator | Everything, including people, policies and integrations |
+| Procurement manager | Suppliers, sourcing, negotiations, contracts; approves within their limit |
+| Buyer | Raises requests, runs sourcing and negotiations; can't approve |
+| Finance approver | Approves commitments within their limit, verifies payment details, sends approved messages |
+| Viewer | Reads suppliers |
+
+- Only administrators change roles and limits. Nobody can change their own role, limit or status, and the only active administrator can't be demoted, suspended or removed.
+- Purchase requests carry a value (the budget, or quantity times the estimated unit price). Above the organization's maximum they are refused. At or below the automatic-approval threshold they are approved and the decision is audited. Otherwise they wait for a person whose role and limit cover them.
+- The person who asked for something can never approve it. Commitments without an amount need an administrator.
+- Decisions are a compare-and-set inside a transaction, so two approvers acting at once can't both win. Approvals that send a message are claimed first, then sent, then marked approved, so a message is never sent twice.
 
 ## How a request flows
 
-1. `middleware.ts` turns away requests to `/app/*` without a session cookie.
-2. The page or action calls `requireCtx()`, which loads the session and builds a `Ctx` (user, org, role, permissions, approval limit).
-3. Server actions wrap their work in `run(fn, paths)`. It converts `ForbiddenError`, `NotFoundError`, `ValidationError` and `InvalidTransitionError` into a user-facing `ActionResult`, and revalidates the listed paths.
-4. Services call `assertCan(ctx, permission)` and scope every query by `ctx.orgId`.
-5. Anything that commits money, sends a message or changes a supplier's payment details goes through `authorize()` in `domain/policy.ts`. It returns allow, needs approval, escalate or deny, with the violations that caused it.
+1. `middleware.ts` turns away `/app/*` requests without a session cookie and sets security headers.
+2. The page or action calls `requireCtx()`, which validates the session and builds a `Ctx` (user, organization, role, permissions, approval limit).
+3. Server actions wrap their work in `run(fn, paths)`. It turns known errors into a message for the form, logs anything else, revalidates the listed paths and, when the action names a destination, redirects on the server.
+4. Services call `assertCan(ctx, permission)` and scope every query by `ctx.orgId` (`WHERE org_id = ? AND id = ?` for lookups). Pages load records through `loadOr404`, so a missing or other-organization record returns 404.
+5. Anything that commits money, sends a message or changes a supplier's payment details goes through `authorize()` in `domain/policy.ts`, which returns allow, needs approval, escalate or deny.
 6. Every state change writes an `audit_events` row through `recordAudit()`.
 
-## Controls
+## Email
 
-| Control | Where |
-|---|---|
-| RBAC: five roles, permissions per role | `server/auth/rbac.ts`, `services/context.ts` |
-| Tenant isolation: every query filtered by org | services; covered by the "tenant isolation" tests |
-| Approval limits, no self-approval | `services/approvals.ts` |
-| Authority levels 1 to 4 (4 is never granted to the AI) | `domain/policy.ts` |
-| Prohibited clauses (exclusivity, auto-renewal and others) | `domain/policy.ts`, `domain/contracts.ts` |
-| Prompt-injection defence: supplier text is scanned, flagged, wrapped as untrusted and never treated as instructions | `domain/security.ts`; the LLM system prompt in `integrations/llm/anthropic.ts` |
-| Payment detail changes held until verified | `services/suppliers.ts` |
-| Duplicate request and purchase order detection | `domain/security.ts`, `services/procurement.ts` |
-| Emergency stop: halts AI-initiated sends and commitment steps | `services/policies.ts`; checked in `authorize()` |
-| CSV export neutralises spreadsheet formulas | `app/app/reports/export/route.ts` |
-
-## The Supplier B scenario (Northgate, NEG-101)
-
-These are seeded values and are reproduced by the "Supplier B negotiation scenario" tests.
-
-- The incumbent (Halvorsen Castings) charges $12.00. The target is $10.50 and the maximum is $11.25, at 10,000 units a month for 12 months.
-- Rounds: Northgate $11.80, Margin $10.40, Northgate $11.45, Margin $10.85, Northgate $11.20.
-- $11.20 is within the price authority, but Northgate attached exclusivity and automatic renewal. Both are prohibited, so the negotiation is escalated and an approval is created.
-- Savings at $11.20 are ($12.00 − $11.20) × 120,000 = $96,000 a year.
+- Gmail (Gmail API) and Outlook (Microsoft Graph) mailboxes are connected per organization through OAuth with PKCE. Tokens are encrypted with AES-256-GCM under `TOKEN_ENCRYPTION_KEY` and bound to the connection.
+- `sendEmail()` never throws. It records `sent` with the provider's message ID, `failed` with the reason, or `not_sent` when no mailbox is connected. The interface shows exactly that, and failed messages can be retried.
+- Reply sync stores only messages from known supplier addresses. A person reviews each one and records it as a supplier response; nothing is applied automatically, and supplier text never changes policy or permissions.
 
 ## Language model
 
-`integrations/llm/index.ts` picks the Claude provider only when `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) and `MERIDIAN_MODEL` are both set and `MERIDIAN_LLM` is not `off`. Otherwise the deterministic provider answers.
+`integrations/llm/index.ts` uses Claude only when `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) and `MARGIN_MODEL` are set and `MARGIN_LLM` isn't `off`. Otherwise the deterministic provider answers. Claude handles command intent, quote extraction and message drafting; output is validated with zod and numbers are re-checked by domain code. No model reasoning is stored or shown.
 
-- Claude handles three tasks: command intent, quote extraction and message drafting. Contract clause analysis is deterministic. Output is schema-validated with zod, and extracted numbers are re-checked by domain code.
-- Requests enable the server-side refusal fallback beta. A refusal, an API error or unparseable output falls back to the deterministic provider.
-- No model chain-of-thought is stored or shown. Agent activity shows steps and results only.
+## Testing
 
-The Claude path has not been exercised against the live API in this environment, because no key was available. Tests run with `MERIDIAN_LLM=off`.
+| Suite | What it covers |
+|---|---|
+| `tests/policy`, `negotiation`, `contracts` | Domain rules: authority levels, prohibited clauses, the negotiation state machine, clause review |
+| `tests/procurement`, `services` | Service behaviour, permissions, tenant isolation |
+| `tests/workflows` | Request routing, approvals, concurrent decisions, email delivery states and retries, reply sync |
+| `tests/records` | Purchase orders, deliveries, documents, contract files |
+| `tests/scenarios` | Scenarios through server actions and routes: sign-up to first request, invitations, approvals across two people, tenant isolation, unauthorized actions, expired sessions, invalid and reused invitations, duplicate accounts, tampered ID tokens |
+| `tests/reads` | Every list and report query, with and without data |
+| `e2e/smoke.ts` | The production build in Chromium, signed in through a local OpenID provider |
 
-## Integrations
-
-Only two are real:
-
-- **Sandbox email:** `integrations/email.ts` accepts a message, records it in Margin as a sandbox send and never delivers it.
-- **Claude:** as described above.
-
-Gmail, Outlook, ERP and supplier directory connectors are listed on the Integrations page as not connected. Their adapters declare an interface and report "not configured". No market price feed exists, so market intelligence only shows prices from the workspace's own quotes and orders.
+`npm test` runs on PGlite; `npm run test:pg` runs the same 109 tests on a real PostgreSQL server. Neither touches a database whose name doesn't contain `test`. In tests, Google and Gmail are replaced by `tests/fake-oidc.ts` (an OpenID provider on localhost that signs RS256 tokens and checks PKCE) and `tests/fake-gmail.ts`. The application never uses either.
 
 ## Verification done
 
-- `npm run typecheck`, `npm run lint`, `npm test` (68 tests in 5 files) and `npm run build` all pass.
-- The production build was driven in Chromium:
-  - Sign in through the account picker.
-  - The buyer (Sam) is blocked on every approval, with the reason shown.
-  - Switch to Priya and approve the Kestrel bridge order.
-  - Switch to Alex, activate the emergency stop, see the banner, then release it.
-  - Light, dark and phone-size screenshots of the marketing page, Command Center, the negotiation workspace, Approvals, Policies and Supplier Discovery.
+- `npm run typecheck`, `npm run lint` and `npm run build` pass.
+- `npm test`: 109 tests in 9 files pass on PGlite. `npm run test:pg`: the same 109 pass on PostgreSQL 16.
+- `npm run e2e`: 40 checks pass against the production build on PostgreSQL 16, twice in a row. The browser test found bugs the unit tests didn't (H10, H11 and M11 in `docs/AUDIT.md`).
+- Not verified here, because no credentials were available: real Google sign-in, Gmail, Outlook, OpenCorporates and the Claude API. Their code paths are tested against local stand-ins that follow each provider's protocol.
 
-## Known gaps and next steps
+## Known gaps
 
-- **Not-found status:** a missing record renders the not-found screen, but the HTTP status is 200 rather than 404. The app has a streaming `loading.tsx`, so the status is sent before the page decides.
-- **Email and ERP:** real email delivery (Gmail/Outlook OAuth) and ERP sync are not built.
-- **Profile editing:** there is no self-service profile editing.
-- **Database:** SQLite suits one server. The data access goes through `db()` in `server/db/client.ts`, so moving to Postgres changes that file and the SQL dialect, not the callers.
-- **Rate limits:** the sign-in throttle and the demo request throttle are in memory, per process.
-- **Accessibility:** charts include a "Show table" view and keyboard-focusable points. There has been no full screen-reader audit.
+- **ERP and market data:** no ERP connectors or market price feeds. Market views use only the organization's own quotes and orders.
+- **Reply checking frequency:** Vercel's Hobby plan runs the scheduled sync once a day. People can check on demand, and Pro plans can schedule it more often.
+- **File storage:** files are kept in PostgreSQL, 4 MB each. Larger files or high volumes would call for object storage.
+- **Navigation feedback:** with the loading boundary removed (H10 in the audit), moving between pages shows no skeleton while the next page loads.
+- **Accessibility:** charts have a table view and keyboard-focusable points. There has been no full screen-reader audit.

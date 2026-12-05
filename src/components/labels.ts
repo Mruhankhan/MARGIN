@@ -1,7 +1,28 @@
 /** Human-readable labels for audit actions. Unknown actions fall back to a readable form of the key. */
 const ACTIONS: Record<string, string> = {
   "auth.signed_in": "Signed in",
-  "auth.switched_demo_user": "Switched demo user",
+  "organization.created": "Organization created",
+  "organization.onboarding_completed": "Setup completed",
+  "organization.profile_updated": "Organization profile updated",
+  "member.invited": "Person invited",
+  "member.invitation_email": "Invitation email sent",
+  "member.invitation_revoked": "Invitation revoked",
+  "member.joined": "Joined the organization",
+  "member.updated": "Role or access changed",
+  "integration.mailbox_connected": "Mailbox connected",
+  "integration.mailbox_disconnected": "Mailbox disconnected",
+  "integration.mailbox_default_set": "Default mailbox changed",
+  "document.downloaded": "Document downloaded",
+  "message.send_failed": "Message to supplier not delivered",
+  "request.auto_approved": "Purchase request approved automatically under the threshold",
+  "supplier.updated": "Supplier details updated",
+  "supplier.contact_added": "Supplier contact added",
+  "supplier.contact_updated": "Supplier contact updated",
+  "supplier.contact_removed": "Supplier contact removed",
+  "supplier.document_uploaded": "Supplier document uploaded",
+  "supplier.document_deleted": "Supplier document deleted",
+  "purchase_order.requested": "Purchase order sent for approval",
+  "purchase_order.delivery_recorded": "Delivery recorded",
   "supplier.created": "Supplier added",
   "supplier.status_changed": "Supplier status changed",
   "supplier.risk_changed": "Supplier risk reclassified",
@@ -51,8 +72,8 @@ const ACTIONS: Record<string, string> = {
 
 export function actionLabel(action: string): string {
   if (ACTIONS[action]) return ACTIONS[action];
-  const [, verb = action] = action.split(".");
-  const s = verb.replace(/_/g, " ");
+  // e.g. "invoice.created" becomes "Invoice created".
+  const s = action.replace(/[._]/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

@@ -11,6 +11,16 @@ import { analyzeContract } from "@/server/domain/contracts";
 import { detectOpportunities } from "@/server/domain/opportunities";
 import { DEFAULT_WEIGHTS } from "@/server/domain/scoring";
 
+/** Like xs.map(f), but each call starts after the previous one settles: a transaction has one connection, and pg runs one query at a time on it. */
+function seqMap<T, R>(xs: readonly T[], f: (x: T, i: number) => Promise<R>): Promise<R>[] {
+  let prev: Promise<unknown> = Promise.resolve();
+  return xs.map((x, i) => {
+    const next = prev.then(() => f(x, i));
+    prev = next.catch(() => undefined);
+    return next;
+  });
+}
+
 export const FIXTURE_ORG_ID = "org_fixture_a";
 export const OTHER_ORG_ID = "org_fixture_b";
 
@@ -117,7 +127,7 @@ export async function seedFixture(db: Db) {
       ["sup_pacifica", "Precision valve housing VH-220", "Machined components", 10.9, "unit"],
       ["sup_cobalt", "Inductive proximity sensor M12", "Sensors & controls", 38, "unit"],
     ];
-    await Promise.all(products.map(([sid, name, cat, price, unit], i) =>
+    await Promise.all(seqMap(products, ([sid, name, cat, price, unit], i) =>
       ins("supplier_products", { id: `prd_${i + 1}`, org_id: O, supplier_id: sid, name, category: cat, list_price: price, unit, provenance: sid === "sup_pacifica" || sid === "sup_cobalt" ? "ai_estimate" : "supplier_provided" }),
     ));
 
@@ -129,7 +139,7 @@ export async function seedFixture(db: Db) {
       ["sup_ridgeline", "ISO 9001", "verified", 280], ["sup_marlow", "ISO 9001", "verified", 240], ["sup_pacifica", "ISO 9001", "supplier_provided", -20],
       ["sup_cobalt", "ISO 9001", "ai_estimate", 300],
     ];
-    await Promise.all(certs.map(([sid, name, prov, exp], i) =>
+    await Promise.all(seqMap(certs, ([sid, name, prov, exp], i) =>
       ins("supplier_certifications", { id: `crt_${i + 1}`, org_id: O, supplier_id: sid, name, expires_on: day(exp), provenance: prov, source: prov === "verified" ? "Certificate on file, checked by procurement" : prov === "ai_estimate" ? "Mentioned on supplier website (AI-read, unconfirmed)" : "Supplier questionnaire" }),
     ));
 
@@ -361,7 +371,7 @@ export async function seedFixture(db: Db) {
         renewal_notice_days: a.fields.renewalNoticeDays, payment_terms: a.fields.paymentTerms, parties: json.str(a.fields.parties), file_name: `${c.ref}.txt`,
         body: c.text, security_flags: json.str(a.securityFlags), execution_status: c.status === "active" ? "executed" : "not_executed", uploaded_by: "usr_manager", created_at: at(c.start - 10),
       });
-      await Promise.all(a.clauses.map((cl) =>
+      await Promise.all(seqMap(a.clauses, (cl) =>
         ins("contract_clauses", {
           id: `cls_${c.id.slice(4)}_${cl.position}`, org_id: O, contract_id: c.id, position: cl.position, section_ref: cl.sectionRef, clause_type: cl.clauseType,
           original_text: cl.originalText, plain_language: cl.plainLanguage, concern: cl.concern, severity: cl.severity, suggested_revision: cl.suggestedRevision,
@@ -396,10 +406,10 @@ export async function seedFixture(db: Db) {
       await po("sup_kestrel", "Nitrile O-ring kit NK-40", "Seals & gaskets", "Maintenance", 3500, 0.51, 120, m * 30 - 10, 14, m <= 4 ? 9 : 1, 20);
     }
     for (let i = 12; i >= 1; i--) await po("sup_alder", "Corrugated shipping carton 600×400×400", "Packaging", "Logistics", 1600, 1.86, 380, i * 28, 10, 0, 0);
-    await Promise.all([4.3, 4.38, 4.45, 4.52, 4.6, 4.68, 4.74, 4.8, 4.85, 4.85].map((price, i) => po("sup_ridgeline", "Stainless bar 304, 25 mm", "Raw materials", "Production", 3300, price, 0, (10 - i) * 34, 5, 0, 0)));
-    await Promise.all([[3.55, 330], [3.4, 285], [3.52, 240], [3.38, 195], [3.5, 150], [3.36, 105], [3.48, 60]].map(([price, d]) => po("sup_vossberg", "Deep-groove ball bearing 6205", "Bearings", "Production", 8000, price, 600, d, 35, 0, 8)));
-    await Promise.all([[410, 200], [410, 110], [415, 40]].map(([price, d]) => po("sup_brightwater", "Motor assembly 1.5 kW", "Electrical", "Production", 100, price, 250, d, 30, 2, 0)));
-    await Promise.all([[2.8, 90], [2.8, 45]].map(([price, d]) => po("sup_marlow", "Powder coating, RAL 5010", "Finishing services", "Production", 2500, price, 0, d, 6, 0, 3)));
+    await Promise.all(seqMap([4.3, 4.38, 4.45, 4.52, 4.6, 4.68, 4.74, 4.8, 4.85, 4.85], (price, i) => po("sup_ridgeline", "Stainless bar 304, 25 mm", "Raw materials", "Production", 3300, price, 0, (10 - i) * 34, 5, 0, 0)));
+    await Promise.all(seqMap([[3.55, 330], [3.4, 285], [3.52, 240], [3.38, 195], [3.5, 150], [3.36, 105], [3.48, 60]], ([price, d]) => po("sup_vossberg", "Deep-groove ball bearing 6205", "Bearings", "Production", 8000, price, 600, d, 35, 0, 8)));
+    await Promise.all(seqMap([[410, 200], [410, 110], [415, 40]], ([price, d]) => po("sup_brightwater", "Motor assembly 1.5 kW", "Electrical", "Production", 100, price, 250, d, 30, 2, 0)));
+    await Promise.all(seqMap([[2.8, 90], [2.8, 45]], ([price, d]) => po("sup_marlow", "Powder coating, RAL 5010", "Finishing services", "Production", 2500, price, 0, d, 6, 0, 3)));
 
     const perf: [string, number[], number[], number[]][] = [
       // supplier, on-time by month (oldest→newest), defect rate, response hours
@@ -443,7 +453,7 @@ export async function seedFixture(db: Db) {
       performance: perf.flatMap(([sid, ot, dr]) => ot.map((v, i) => ({ supplierId: sid, supplierName: supplierName.get(sid)!, period: `p${i}`, onTimeRate: v, defectRate: dr[i] }))),
       now,
     });
-    await Promise.all(detected.map((o, i) =>
+    await Promise.all(seqMap(detected, (o, i) =>
       ins("opportunities", {
         id: `opp_${i + 1}`, org_id: O, detection_key: o.detectionKey, kind: o.kind, title: o.title, description: o.description, supplier_id: o.supplierId,
         evidence: json.str(o.evidence), baseline: o.baseline, alternative: o.alternative, estimated_annual_savings: o.estimatedAnnualSavings, methodology: o.methodology,
@@ -463,7 +473,7 @@ export async function seedFixture(db: Db) {
     // ---- Agent runs, audit trail, notifications -----------------------------------
     const run = async (id: string, command: string, intent: string, summary: string, link: string, d: number, tasks: [string, string, string][]) => {
       await ins("agent_runs", { id, org_id: O, command, intent, status: "completed", summary, provider: "deterministic", result_link: link, started_by: "usr_buyer", created_at: at(d), finished_at: at(d) });
-      await Promise.all(tasks.map(([agent, title, output], i) => ins("agent_tasks", { id: `${id}_t${i}`, org_id: O, run_id: id, position: i, agent, title, status: "completed", output, created_at: at(d) })));
+      await Promise.all(seqMap(tasks, ([agent, title, output], i) => ins("agent_tasks", { id: `${id}_t${i}`, org_id: O, run_id: id, position: i, agent, title, status: "completed", output, created_at: at(d) })));
     };
     await run("run_sensors", "Find three qualified suppliers for M12 proximity sensors", "find_suppliers", "Shortlisted Cobalt Motion Controls and Brightwater Electrical; one more candidate needed.", "/app/discovery?category=Sensors%20%26%20controls", -5, [
       ["Procurement Orchestrator", "Planned supplier discovery workflow", "3 steps"],

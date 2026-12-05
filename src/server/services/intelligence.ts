@@ -171,11 +171,11 @@ export async function performanceOverview(ctx: Ctx) {
 export async function marketIntelligence(ctx: Ctx) {
   const items = await db().all<{ item: string; category: string; first_price: number; last_price: number; first_date: string; last_date: string; orders: number; spend: number }>(
     `SELECT item, category,
-       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = p.org_id AND p2.item = p.item ORDER BY ordered_on ASC LIMIT 1) first_price,
-       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = p.org_id AND p2.item = p.item ORDER BY ordered_on DESC LIMIT 1) last_price,
-       MIN(ordered_on) first_date, MAX(ordered_on) last_date, COUNT(*) orders, SUM(total) spend
+       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = ? AND p2.item = p.item ORDER BY ordered_on ASC LIMIT 1) AS first_price,
+       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = ? AND p2.item = p.item ORDER BY ordered_on DESC LIMIT 1) AS last_price,
+       MIN(ordered_on) AS first_date, MAX(ordered_on) AS last_date, COUNT(*) AS orders, SUM(total) AS spend
      FROM purchase_orders p WHERE org_id = ? AND ordered_on >= ?::date GROUP BY item, category ORDER BY spend DESC`,
-    [ctx.orgId, dateOffset(-365)],
+    [ctx.orgId, ctx.orgId, ctx.orgId, dateOffset(-365)],
   );
   const quotes = await db().all<{ item: string; supplier: string; unit_price: number; received_at: string }>(
     `SELECT ri.name AS item, s.name AS supplier, q.unit_price, q.received_at FROM quotations q JOIN sourcing_events e ON e.id = q.event_id
@@ -183,7 +183,7 @@ export async function marketIntelligence(ctx: Ctx) {
     [ctx.orgId],
   );
   const series = await db().all<{ item: string; month: string; price: number }>(
-    `SELECT item, to_char(ordered_on, 'YYYY-MM') month, SUM(unit_price * quantity) / SUM(quantity) price FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY item, month ORDER BY month`,
+    `SELECT item, to_char(ordered_on, 'YYYY-MM') AS month, SUM(unit_price * quantity) / SUM(quantity) price FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY item, month ORDER BY month`,
     [ctx.orgId, dateOffset(-365)],
   );
   return {
@@ -222,7 +222,7 @@ export async function commandCenter(ctx: Ctx) {
   const pending = (await db().get<{ c: number }>("SELECT COUNT(*) c FROM approvals WHERE org_id = ? AND status = 'pending'", [o]))!.c;
   const riskAlerts = (await db().get<{ c: number }>("SELECT COUNT(*) c FROM suppliers WHERE org_id = ? AND (risk = 'high' OR payment_hold = 1)", [o]))!.c
     + (await db().get<{ c: number }>("SELECT COUNT(*) c FROM opportunities WHERE org_id = ? AND kind = 'performance' AND status NOT IN ('dismissed','realized')", [o]))!.c;
-  const monthly = await db().all<{ month: string; spend: number }>("SELECT to_char(ordered_on, 'YYYY-MM') month, SUM(total) spend FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY month ORDER BY month", [o, dateOffset(-365)]);
+  const monthly = await db().all<{ month: string; spend: number }>("SELECT to_char(ordered_on, 'YYYY-MM') AS month, SUM(total) spend FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY month ORDER BY month", [o, dateOffset(-365)]);
   const recentActivity = await db().all<{ id: string; actor_type: string; actor_label: string; action: string; entity_type: string | null; entity_id: string | null; result: string; created_at: string }>(
     "SELECT id, actor_type, actor_label, action, entity_type, entity_id, result, created_at FROM audit_events WHERE org_id = ? ORDER BY created_at DESC LIMIT 8",
     [o],

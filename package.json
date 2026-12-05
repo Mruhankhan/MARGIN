@@ -12,7 +12,8 @@
     "test": "vitest run",
     "db:reset": "tsx scripts/reset-db.ts",
     "db:migrate": "tsx scripts/migrate.ts",
-    "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://margin:margin-local-dev@localhost/margin_test} vitest run"
+    "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://margin:margin-local-dev@localhost/margin_test} vitest run",
+    "e2e": "tsx e2e/smoke.ts"
   },
   "engines": {
     "node": ">=22.5"
@@ -40,6 +41,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",
+    "playwright": "1.63.0",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

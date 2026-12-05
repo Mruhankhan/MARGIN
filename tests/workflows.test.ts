@@ -113,10 +113,11 @@ describe("approval workflow", () => {
 
   it("lets only one of two simultaneous decisions win", async () => {
     const { approval } = await pendingRequestApproval();
+    const [finance, manager, admin] = [await as("usr_finance"), await as("usr_manager"), await as("usr_admin")];
     const results = await Promise.allSettled([
-      decideApproval(await as("usr_finance"), approval.id, "approve"),
-      decideApproval(await as("usr_manager"), approval.id, "reject", "Not needed this quarter"),
-      decideApproval(await as("usr_admin"), approval.id, "approve"),
+      decideApproval(finance, approval.id, "approve"),
+      decideApproval(manager, approval.id, "reject", "Not needed this quarter"),
+      decideApproval(admin, approval.id, "approve"),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const row = await db().get<{ status: string }>("SELECT status FROM approvals WHERE id = ?", [approval.id]);

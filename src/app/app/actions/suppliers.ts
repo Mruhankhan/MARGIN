@@ -129,6 +129,7 @@ export async function uploadSupplierDocumentAction(_: ActionResult | null, fd: F
   return run(async (ctx) => {
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new ValidationError("Choose a PDF, DOCX or TXT file to upload.");
+    await rateLimit(`upload:${ctx.userId}`, 60, 3600);
     await uploadSupplierDocument(ctx, str(fd, "supplierId"), file.name, new Uint8Array(await file.arrayBuffer()));
     return `${file.name} uploaded.`;
   }, ["/app"]);

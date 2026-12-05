@@ -29,9 +29,18 @@ const HREF: Record<string, string> = {
   purchase_request: "/app/requests/",
 };
 
-export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function ApprovalsPage({ searchParams }: { searchParams: Promise<{ view?: string; decided?: string }> }) {
   const ctx = await requireCtx();
-  const { view = "pending" } = await searchParams;
+  const { view = "pending", decided } = await searchParams;
+  // The outcome of the decision just made, read back from the record (never from the URL).
+  const outcome = decided
+    ? await db().get<{ title: string; status: string; detail: string | null }>(
+        `SELECT a.title, a.status, (SELECT e.detail FROM audit_events e WHERE e.org_id = a.org_id AND e.action IN ('approval.approved', 'approval.rejected') AND e.detail LIKE ? ORDER BY e.created_at DESC LIMIT 1) AS detail
+         FROM approvals a WHERE a.org_id = ? AND a.id = ? AND a.decided_by = ?`,
+        [`%"approvalId":"${decided.replace(/[^\w]/g, "")}"%`, ctx.orgId, decided, ctx.userId],
+      )
+    : undefined;
+  const outcomeEffects = outcome?.detail ? json.parse<{ effects?: string[] }>(outcome.detail, {}).effects ?? [] : [];
   const items = await listApprovals(ctx, view === "decided" ? "decided" : "pending");
   const drafts = await Promise.all(
     items.map((a) => {
@@ -48,6 +57,13 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
         title="Approval Center"
         sub="Every message, exception and commitment that needs a person. The server checks your permission, your approval limit and that you did not request the action yourself."
       />
+      {outcome ? (
+        <div className="mb-4">
+          <Notice tone={outcomeEffects.some((e) => /not sent/i.test(e)) ? "warn" : "good"} title={`${outcome.status === "approved" ? "Approved" : outcome.status === "rejected" ? "Rejected" : "Decided"}: ${outcome.title}`}>
+            {outcomeEffects.length ? `${outcomeEffects.join(". ")}.` : "The decision was recorded in the audit log."}
+          </Notice>
+        </div>
+      ) : null}
       <Tabs
         current={`/app/approvals?view=${view}`}
         items={[

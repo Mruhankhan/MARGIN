@@ -23,8 +23,10 @@ Audit of the repository as it stood at commit `9f2d21f` (the demonstration build
 | H5 | Purchase requests were never routed for approval; they stayed at `submitted`. | `services/procurement.ts` | Fixed. Requests carry an estimated value and are routed by policy: below the threshold they are approved automatically and recorded; above it they wait for a person whose limit covers them. |
 | H6 | Purchase order, contract and request numbers came from `COUNT(*)` or `MAX()+1`, which collides under concurrent use. | `approvals.ts`, `contracts.ts`, `procurement.ts` | Fixed. A per-organization sequence table increments atomically, and a unique constraint backs it. |
 | H7 | Commitment approvals with no amount skipped the approval-limit check. | `approvals.ts` | Fixed. Commitments without an amount need a person with an unlimited role-level authority (administrator), and the reason is shown. |
-| H8 | Uploaded contract files were not kept, only their extracted text. The file type was trusted from the file extension. | `services/contracts.ts` | Fixed. Original files are stored per organization in the database, after file-signature checks and size limits, and download only through an authorized route. |
+| H8 | Uploaded contract files were not kept, only their extracted text. The file type was trusted from the file extension. | `services/contracts.ts` | Fixed. Original files (PDF, DOCX or text, 4 MB at most) are stored per organization in the database after file-signature checks, and download only through an authorized route that serves them as attachments in a sandbox. |
 | H9 | Approval notifications went to the whole organization rather than to the people able to act on them. | `approval-store.ts` | Fixed. Notifications go to active members whose role holds the required permission, and the requester is told the outcome. |
+| H10 | In production builds, moving within the app to a detail page (a supplier, request or contract), including the automatic move after saving a form, never finished: the page stayed where it was. The streaming `loading.tsx` boundary for `/app` caused it. Development builds weren't affected, so it only showed up in the browser test of the production build. | `app/app/loading.tsx` | Fixed. The boundary is removed, and forms that move to a new page now redirect on the server. The browser test checks navigation from a list into a detail page. |
+| H11 | A missing record, or another organization's, showed the error page with HTTP 500 instead of the not-found page. The 404 helper was synchronous and missed the rejection once database calls became asynchronous. | `components/server/load.ts` | Fixed. The helper awaits the loader. The browser test checks for a 404. |
 
 ## Medium
 
@@ -39,6 +41,8 @@ Audit of the repository as it stood at commit `9f2d21f` (the demonstration build
 | M7 | Dates relied on SQLite functions (`date('now', …)`, `julianday`), which don't exist in PostgreSQL. | `intelligence.ts`, `approvals.ts`, export route | Fixed. Cut-off dates are computed in code and passed as parameters. |
 | M8 | Suppliers could not be edited or archived after creation. | `suppliers.ts` | Fixed. Editing, archiving and restoring are supported, with audit records. |
 | M9 | The "Request a demo" form stored leads that nobody could see. | `/demo` | Removed. Marketing calls to action now lead to sign-up. |
+| M10 | The AI command limit was kept in memory, so on serverless hosts each instance had its own count. Uploads had no limit. | `agents/orchestrator.ts`, upload actions | Fixed. Both use the database-backed rate limiter. |
+| M11 | Two reporting queries were valid in SQLite but not in PostgreSQL (an unquoted `month` alias, and an outer column inside a grouped subquery), so the Command Center and Market Intelligence failed on PostgreSQL. | `services/intelligence.ts` | Fixed, found by the browser test against PostgreSQL. A test now runs every list and report query against PostgreSQL, with and without data. |
 
 ## Low
 
@@ -46,7 +50,7 @@ Audit of the repository as it stood at commit `9f2d21f` (the demonstration build
 |---|---|---|---|
 | L1 | "Illustrative demo data" banners, the demo login copy and fictional-data notices were present throughout. | layout, login, settings, entity pages | Removed. The marketing hero keeps a clearly labelled illustrative product preview. |
 | L2 | Pages for a new organization would have been empty tables with no guidance. | many | Fixed. Empty states and a getting-started checklist on the Command Center lead people to their next step. |
-| L3 | A missing record returned HTTP 200 with the not-found screen. | app `loading.tsx` streaming | Known limitation, unchanged; see the handoff document. |
+| L3 | A missing record returned HTTP 200 with the not-found screen. | app `loading.tsx` streaming | Fixed with H10 and H11: missing records now return 404. |
 
 ## Checked and found sound
 
@@ -54,4 +58,4 @@ Audit of the repository as it stood at commit `9f2d21f` (the demonstration build
 - All SQL uses bound parameters. The two interpolated identifiers (table names in a reference helper) were constants and have been removed.
 - Supplier-provided text (quotes, contracts, replies) is scanned for injected instructions, wrapped as untrusted before reaching the language model, and never changes policy or permissions.
 - CSV exports neutralize spreadsheet formulas.
-- Server actions rely on Next.js origin checking for CSRF. New route handlers that change state check the origin explicitly.
+- Server actions rely on Next.js origin checking for CSRF. New route handlers that change state check the origin explicitly; the scheduled mail sync requires a bearer secret instead.
