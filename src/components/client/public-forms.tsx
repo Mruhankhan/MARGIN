@@ -48,7 +48,7 @@ export function SignInForm({ action, next }: { action: Action; next: string }) {
       <div className="mt-6">
         <h2 className="small strong">Demonstration accounts</h2>
         <p className="xs ink2 mt-1">
-          Every account uses the password <code>meridian-demo</code>. Pick one to fill in the email.
+          Every account uses the password <code>margin-demo</code>. Pick one to fill in the email.
         </p>
         <ul className="list-plain mt-2" style={{ display: "grid", gap: 6 }}>
           {DEMO_ACCOUNTS.map((a) => (
@@ -59,7 +59,7 @@ export function SignInForm({ action, next }: { action: Action; next: string }) {
                 aria-pressed={email === a.email}
                 onClick={() => {
                   setEmail(a.email);
-                  if (pw.current && !pw.current.value) pw.current.value = "meridian-demo";
+                  if (pw.current && !pw.current.value) pw.current.value = "margin-demo";
                   pw.current?.focus();
                 }}
               >
@@ -111,7 +111,7 @@ export function DemoRequestForm({ action }: { action: Action }) {
         </select>
       </label>
       <label className="field">
-        <span className="field-label">What would you like Meridian to handle?</span>
+        <span className="field-label">What would you like Margin to handle?</span>
         <textarea className="textarea" name="message" rows={4} maxLength={2000} placeholder="For example, renegotiating machined parts with three incumbent suppliers." />
       </label>
       {state?.error ? (

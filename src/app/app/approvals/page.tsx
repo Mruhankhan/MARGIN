@@ -48,7 +48,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
       />
       {items.length === 0 ? (
         <Panel>
-          <Empty title={view === "decided" ? "No decisions yet" : "Nothing waiting for approval"}>{view === "decided" ? "Approved and rejected items will be listed here." : "When Meridian or a colleague needs sign-off, it appears here."}</Empty>
+          <Empty title={view === "decided" ? "No decisions yet" : "Nothing waiting for approval"}>{view === "decided" ? "Approved and rejected items will be listed here." : "When Margin or a colleague needs sign-off, it appears here."}</Empty>
         </Panel>
       ) : (
         <div className="stack">

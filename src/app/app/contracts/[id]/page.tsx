@@ -187,7 +187,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
               <Empty title="No approvals yet" />
             )}
           </Panel>
-          <p className="xs muted">E-signature is not connected. After execution is authorized, sign outside Meridian and record the signed copy.</p>
+          <p className="xs muted">E-signature is not connected. After execution is authorized, sign outside Margin and record the signed copy.</p>
         </div>
       </div>
     </>

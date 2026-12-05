@@ -7,8 +7,8 @@ import { SiteNav } from "@/components/client/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 
 export const metadata = {
-  title: { absolute: "Meridian — AI commercial operations" },
-  description: "Meridian discovers suppliers, negotiates better agreements and manages your business relationships, with a person approving every commitment.",
+  title: { absolute: "Margin — AI commercial operations" },
+  description: "Margin discovers suppliers, negotiates better agreements and manages your business relationships, with a person approving every commitment.",
 };
 
 // The Northgate negotiation from the demonstration workspace (fictional data).
@@ -48,7 +48,7 @@ export default function Home() {
                 <p className="hero-copy">Meet the AI commercial operations platform that discovers suppliers, negotiates better agreements, and manages your business relationships.</p>
                 <div className="hero-ctas">
                   <Link className="btn btn-primary btn-lg" href="/login">
-                    Explore Meridian
+                    Explore Margin
                   </Link>
                   <a className="btn btn-lg" href="#how-it-works">
                     See How It Works
@@ -194,7 +194,7 @@ export default function Home() {
             <div>
               <p className="sec-kicker">Supplier discovery</p>
               <h2>Find suppliers, and know where every fact came from.</h2>
-              <p className="sec-lede">Meridian scores suppliers on price, quality, delivery, financial health, compliance, responsiveness and location. Where a fact is missing, it says so instead of guessing.</p>
+              <p className="sec-lede">Margin scores suppliers on price, quality, delivery, financial health, compliance, responsiveness and location. Where a fact is missing, it says so instead of guessing.</p>
               <ul className="sec-points">
                 <li>Each score shows its coverage, so a high score built on two facts is easy to spot.</li>
                 <li>Facts are labelled as verified, supplier-provided, third-party, AI estimate or not available.</li>
@@ -241,7 +241,7 @@ export default function Home() {
             </div>
             <ol className="flow">
               <li>
-                <strong>Request.</strong> <span className="ink2">Someone describes what they need. Meridian checks for duplicates and routes it.</span>
+                <strong>Request.</strong> <span className="ink2">Someone describes what they need. Margin checks for duplicates and routes it.</span>
               </li>
               <li>
                 <strong>Source.</strong> <span className="ink2">Agents shortlist suppliers, draft the RFQ and collect quotes into one comparison.</span>
@@ -266,7 +266,7 @@ export default function Home() {
         <section className="sec sec-dark" id="security">
           <div className="site-wrap">
             <p className="sec-kicker">Negotiation and oversight</p>
-            <h2 style={{ maxWidth: "22ch" }}>You choose how much authority Meridian has. It never takes more.</h2>
+            <h2 style={{ maxWidth: "22ch" }}>You choose how much authority Margin has. It never takes more.</h2>
             <p className="sec-lede">An administrator sets the workspace’s authority level. Agents cannot raise it, and nothing a supplier writes can raise it either.</p>
             <div className="ladder mt-6">
               <div>
@@ -326,7 +326,7 @@ export default function Home() {
             <div>
               <p className="sec-kicker">Contract intelligence</p>
               <h2>Read every clause before it becomes a problem.</h2>
-              <p className="sec-lede">Upload an agreement and Meridian pulls out the key terms, flags clauses that differ from your policy and proposes alternative wording for a person to accept or reject.</p>
+              <p className="sec-lede">Upload an agreement and Margin pulls out the key terms, flags clauses that differ from your policy and proposes alternative wording for a person to accept or reject.</p>
               <ul className="sec-points">
                 <li>Renewal deadlines and notice periods surface well before they pass.</li>
                 <li>Auto-renewal, exclusivity and liability caps are checked against policy.</li>
@@ -358,7 +358,7 @@ export default function Home() {
             <div>
               <p className="sec-kicker">Relationships and opportunities</p>
               <h2>Notice the drift, and the money left on the table.</h2>
-              <p className="sec-lede">Meridian watches delivery, quality and response times for every supplier, and scans orders, quotes and contracts for savings you can act on.</p>
+              <p className="sec-lede">Margin watches delivery, quality and response times for every supplier, and scans orders, quotes and contracts for savings you can act on.</p>
             </div>
             <ul className="sec-points" style={{ marginTop: 0 }}>
               <li>
@@ -407,7 +407,7 @@ export default function Home() {
         <section className="sec" id="pricing">
           <div className="site-wrap">
             <p className="sec-kicker">Pricing</p>
-            <h2>Priced on the spend Meridian manages.</h2>
+            <h2>Priced on the spend Margin manages.</h2>
             <p className="sec-lede">Plans are agreed with each customer during a pilot. These outlines show what each one includes.</p>
             <div className="plans mt-6">
               <div>
@@ -454,7 +454,7 @@ export default function Home() {
             <p className="sec-lede">Sign in to the demonstration workspace and follow the Northgate negotiation from first offer to escalation.</p>
             <div className="hero-ctas">
               <Link className="btn btn-primary btn-lg" href="/login">
-                Explore Meridian
+                Explore Margin
               </Link>
               <Link className="btn btn-lg" href="/demo">
                 Request a Demo

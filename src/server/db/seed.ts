@@ -15,7 +15,7 @@ import { DEFAULT_WEIGHTS } from "../domain/scoring";
 
 export const DEMO_ORG_ID = "org_halden";
 export const OTHER_ORG_ID = "org_copperleaf";
-export const DEMO_PASSWORD = "meridian-demo";
+export const DEMO_PASSWORD = "margin-demo";
 
 type Row = Record<string, string | number | null>;
 
@@ -159,9 +159,9 @@ export function seedDemo(db: Db) {
     ];
     for (const [sid, price, quality, delivery, financial, compliance, resp, geo] of factTable) {
       const prospect = sid === "sup_pacifica" || sid === "sup_cobalt";
-      if (price != null) F(sid, "price", price, prospect ? "supplier_provided" : "verified", prospect ? "List prices stated by supplier" : "Meridian quotation and PO history");
+      if (price != null) F(sid, "price", price, prospect ? "supplier_provided" : "verified", prospect ? "List prices stated by supplier" : "Margin quotation and PO history");
       if (quality != null) F(sid, "quality", quality, "verified", "Incoming inspection records");
-      if (delivery != null) F(sid, "delivery", delivery, "verified", "Meridian delivery records");
+      if (delivery != null) F(sid, "delivery", delivery, "verified", "Margin delivery records");
       if (financial != null) F(sid, "financial", financial, "third_party", "Sample credit dataset (illustrative)");
       if (compliance != null) F(sid, "compliance", compliance, prospect ? "supplier_provided" : "verified", prospect ? "Supplier questionnaire" : "Certificates on file");
       if (resp != null) F(sid, "responsiveness", resp, prospect ? "ai_estimate" : "verified", prospect ? "AI estimate from website contact options" : "Median reply time to RFQs");

@@ -47,7 +47,7 @@ function rateLimit(userId: string) {
 export async function runCommand(ctx: Ctx, command: string): Promise<RunResult> {
   assertCan(ctx, "agents.run");
   const text = command.trim();
-  if (text.length < 4) throw new ValidationError("Describe what you want Meridian to do.");
+  if (text.length < 4) throw new ValidationError("Describe what you want Margin to do.");
   if (text.length > 1000) throw new ValidationError("Keep commands under 1,000 characters.");
   rateLimit(ctx.userId);
   const provider = llm();
@@ -107,7 +107,7 @@ export async function runCommand(ctx: Ctx, command: string): Promise<RunResult> 
       } else {
         const supplier = name ? listSuppliers(ctx, { q: name.replace(/^supplier\s+/, "") })[0] : undefined;
         steps.push({ agent: "negotiation", title: "Prepared a new negotiation", output: supplier ? `Supplier ${supplier.name} found. Limits must be set by a person before any message is drafted.` : "Supplier not identified." , status: "needs_input" });
-        summary = supplier ? `Set the target and maximum price for ${supplier.name} to begin. Meridian never sets its own limits.` : "Name the supplier to negotiate with, or start from a sourcing event.";
+        summary = supplier ? `Set the target and maximum price for ${supplier.name} to begin. Margin never sets its own limits.` : "Name the supplier to negotiate with, or start from a sourcing event.";
         link = supplier ? `/app/negotiations/new?supplier=${supplier.id}` : "/app/negotiations/new";
       }
       break;
@@ -134,7 +134,7 @@ export async function runCommand(ctx: Ctx, command: string): Promise<RunResult> 
     }
     default: {
       steps.push({ agent: "orchestrator", title: "Could not map the request to a workflow", output: "Try: find suppliers, compare proposals, negotiate with a supplier, review expiring contracts, or identify opportunities.", status: "needs_input" });
-      summary = "Meridian couldn't match that to a workflow. Try one of the suggested commands.";
+      summary = "Margin couldn't match that to a workflow. Try one of the suggested commands.";
     }
   }
 

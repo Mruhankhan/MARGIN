@@ -18,7 +18,7 @@ export default async function MarketPage() {
       <PageHeader title="Market Intelligence" sub="Price movement on what you buy, from your own purchase orders and the quotations you have received." />
       <div className="mb-4">
         <Notice tone="info" title="No external market feed is connected">
-          Meridian does not show commodity indices or competitor prices it cannot source. Every number here comes from your workspace. Connect a data provider in <Link className="link" href="/app/integrations">Integrations</Link> to add external benchmarks.
+          Margin does not show commodity indices or competitor prices it cannot source. Every number here comes from your workspace. Connect a data provider in <Link className="link" href="/app/integrations">Integrations</Link> to add external benchmarks.
         </Notice>
       </div>
       <Panel title="What you pay, last 12 months" note="Volume-weighted unit price by month" flush>

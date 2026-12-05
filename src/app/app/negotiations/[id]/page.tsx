@@ -22,9 +22,9 @@ import {
 } from "../../actions/negotiations";
 
 const MODES = {
-  copilot: { label: "Copilot", text: "Meridian drafts; a person reviews and sends every message." },
-  assisted: { label: "Assisted", text: "Meridian sends each counteroffer after a person approves the draft." },
-  delegated: { label: "Delegated", text: "Meridian may send counteroffers inside the corridor without per-message approval. Accepting still needs a person." },
+  copilot: { label: "Copilot", text: "Margin drafts; a person reviews and sends every message." },
+  assisted: { label: "Assisted", text: "Margin sends each counteroffer after a person approves the draft." },
+  delegated: { label: "Delegated", text: "Margin may send counteroffers inside the corridor without per-message approval. Accepting still needs a person." },
 } as const;
 
 export default async function NegotiationPage({ params }: { params: Promise<{ id: string }> }) {
@@ -73,7 +73,7 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                 <li key={i}>{v.message}</li>
               ))}
             </ul>
-            <p className="mt-2 small">Meridian has stopped. It will not accept these terms or send anything further until you choose how to proceed.</p>
+            <p className="mt-2 small">Margin has stopped. It will not accept these terms or send anything further until you choose how to proceed.</p>
           </Notice>
         </div>
       ) : null}
@@ -292,7 +292,7 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                       <td>
                         <span className="row" style={{ gap: 6 }}>
                           <i style={{ width: 8, height: 8, borderRadius: 4, background: r.party === "us" ? "var(--series-ours)" : "var(--series-supplier)", display: "inline-block" }} />
-                          {r.party === "us" ? "Meridian" : "Supplier"}
+                          {r.party === "us" ? "Margin" : "Supplier"}
                         </span>
                       </td>
                       <td className="r strong">{usd(r.price, { cents: true })}</td>

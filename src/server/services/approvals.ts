@@ -124,7 +124,7 @@ export async function decideApproval(ctx: Ctx, id: string, decision: "approve" |
         const open = db().get<{ c: number }>("SELECT COUNT(*) c FROM contract_clauses WHERE org_id = ? AND contract_id = ? AND policy_violation IS NOT NULL AND review_status NOT IN ('resolved','accepted')", [ctx.orgId, a.entity_id])!.c;
         if (open) throw new ValidationError(`${open} clause(s) still violate policy. Resolve them before authorizing execution.`);
         db().run("UPDATE contracts SET execution_status = 'authorized', status = 'awaiting_signature' WHERE org_id = ? AND id = ?", [ctx.orgId, a.entity_id]);
-        effects.push("Authorized for signature (e-signature integration not configured — sign outside Meridian)");
+        effects.push("Authorized for signature (e-signature integration not configured — sign outside Margin)");
       } else {
         db().run("UPDATE contracts SET status = 'in_review' WHERE org_id = ? AND id = ?", [ctx.orgId, a.entity_id]);
         effects.push("Returned to review");

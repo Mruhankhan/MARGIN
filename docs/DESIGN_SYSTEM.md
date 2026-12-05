@@ -1,4 +1,4 @@
-# Meridian design system
+# Margin design system
 
 Tokens live in `src/app/globals.css`. Application components are in `src/styles/app.css`, and the marketing and sign-in pages are in `src/styles/site.css`. This file explains the choices; the CSS is the source of truth.
 
@@ -8,7 +8,7 @@ The brief asked for a review of reference products before designing. Web access 
 
 ## Direction
 
-Meridian should feel like a well-kept commercial ledger rather than a generic dashboard. It needs to be calm, exact and trustworthy, because people approve real money in it.
+Margin should feel like a well-kept commercial ledger rather than a generic dashboard. It needs to be calm, exact and trustworthy, because people approve real money in it.
 
 - **One signature element: the price corridor.** The negotiation chart shows the band between target and walk-away price, with each side's offers stepping toward it. It appears on the marketing hero and in the negotiation workspace, and the logo echoes it with two offset bars.
 - **Numbers are the content.** Prices and savings use tabular figures and are large where a decision depends on them, such as $11.20 and $96,000.
@@ -42,7 +42,7 @@ The marketing site's oversight section and the sign-in side panel use a dark gre
 
 ## Layout
 
-- **App shell:** a fixed sidebar with four groups (Workspace, Procurement, Commercial intelligence, Administration) and a top bar holding search, Ask Meridian (⌘K), notifications, theme and the user menu.
+- **App shell:** a fixed sidebar with four groups (Workspace, Procurement, Commercial intelligence, Administration) and a top bar holding search, Ask Margin (⌘K), notifications, theme and the user menu.
 - **Pages:** each page opens with `PageHeader` (title, one-line purpose, primary action), followed by panels. Detail pages use a main/aside grid. The negotiation workspace has three columns: authority and supplier, then corridor and conversation, then recommendation and next step.
 - **Marketing:** left-aligned, with an asymmetric 5:7 grid. Numbered markers appear only where the content is a real sequence (How it works).
 - **Spacing:** a 4px base (`--s1` to `--s16`). Radius is 3px for chips, 6px for panels and 10px for the preview window.

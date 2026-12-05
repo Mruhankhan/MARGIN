@@ -18,7 +18,7 @@ export interface AuditInput {
 /** Every consequential action records actor, authorization basis and result. */
 export function recordAudit(a: AuditInput): void {
   const actorId = a.actor.type === "user" ? a.actor.ctx.userId : a.actor.type === "agent" ? a.actor.agent : "system";
-  const label = a.actor.type === "user" ? a.actor.ctx.name : a.actor.type === "agent" ? a.actor.agent : "Meridian";
+  const label = a.actor.type === "user" ? a.actor.ctx.name : a.actor.type === "agent" ? a.actor.agent : "Margin";
   db().run(
     `INSERT INTO audit_events (id, org_id, actor_type, actor_id, actor_label, action, entity_type, entity_id, authorization, result, detail, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,

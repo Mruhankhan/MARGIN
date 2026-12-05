@@ -42,7 +42,7 @@ export default async function NewNegotiationPage({ searchParams }: { searchParam
       <PageHeader
         title="New negotiation"
         crumbs={crumbs}
-        sub="You set the limits. Meridian never chooses its own target or maximum, and it cannot exceed what you enter here."
+        sub="You set the limits. Margin never chooses its own target or maximum, and it cannot exceed what you enter here."
       />
       <Panel>
         <ActionForm action={createNegotiationAction}>
@@ -138,15 +138,15 @@ export default async function NewNegotiationPage({ searchParams }: { searchParam
               <label className="field">
                 <span className="field-label">Mode</span>
                 <select className="select" name="mode" defaultValue="copilot">
-                  <option value="copilot">Copilot: Meridian drafts, a person sends</option>
-                  <option value="assisted">Assisted: Meridian sends after each draft is approved</option>
+                  <option value="copilot">Copilot: Margin drafts, a person sends</option>
+                  <option value="assisted">Assisted: Margin sends after each draft is approved</option>
                   <option value="delegated" disabled={!canDelegate}>
-                    Delegated: Meridian negotiates within these limits{canDelegate ? "" : " (needs delegation authority)"}
+                    Delegated: Margin negotiates within these limits{canDelegate ? "" : " (needs delegation authority)"}
                   </option>
                 </select>
               </label>
               <div className="field span-2">
-                <span className="field-label">Concessions Meridian may offer</span>
+                <span className="field-label">Concessions Margin may offer</span>
                 <div className="row wrap" style={{ gap: 16 }}>
                   {CONCESSIONS.map((c) => (
                     <label key={c} className="checkline">

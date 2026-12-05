@@ -1,4 +1,4 @@
-/** Meridian mark: a circle cut by its meridian, with two offset bars like a price corridor. */
+/** Margin mark: a circle cut by its meridian, with two offset bars like a price corridor. */
 export function Mark({ size = 22, inverse = false }: { size?: number; inverse?: boolean }) {
   const stroke = inverse ? "#9fc7b0" : "var(--forest)";
   return (
@@ -15,7 +15,7 @@ export function Wordmark({ size = 22, inverse = false }: { size?: number; invers
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
       <Mark size={size} inverse={inverse} />
-      <span style={{ fontFamily: "var(--font-display)", fontSize: size * 0.98, letterSpacing: "-0.01em", color: inverse ? "#e9e8e2" : "var(--ink)" }}>Meridian</span>
+      <span style={{ fontFamily: "var(--font-display)", fontSize: size * 0.98, letterSpacing: "-0.01em", color: inverse ? "#e9e8e2" : "var(--ink)" }}>Margin</span>
     </span>
   );
 }

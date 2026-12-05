@@ -11,11 +11,11 @@ export default function DemoPage() {
   return (
     <div className="auth">
       <aside className="auth-side">
-        <Link href="/" aria-label="Meridian home" style={{ color: "inherit" }}>
+        <Link href="/" aria-label="Margin home" style={{ color: "inherit" }}>
           <Wordmark size={22} inverse />
         </Link>
         <div>
-          <h2>Bring one category of spend. We’ll show you what Meridian finds.</h2>
+          <h2>Bring one category of spend. We’ll show you what Margin finds.</h2>
           <ul className="mt-4" style={{ color: "#b5bab4", paddingLeft: 18, display: "grid", gap: 8, maxWidth: "42ch" }}>
             <li>A walkthrough of the negotiation workspace and approval flow</li>
             <li>How policies, roles and the emergency stop are set up</li>

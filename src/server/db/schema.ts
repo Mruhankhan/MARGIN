@@ -1,5 +1,5 @@
 /**
- * Meridian relational schema (SQLite dialect, portable to Postgres).
+ * Margin relational schema (SQLite dialect, portable to Postgres).
  *
  * Every business table carries `org_id` and every query in the service layer
  * filters by it: tenant isolation is enforced in code paths, not by convention.

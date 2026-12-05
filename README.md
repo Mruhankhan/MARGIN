@@ -1,6 +1,6 @@
-# Meridian
+# Margin
 
-Meridian is an AI commercial operations platform. It discovers suppliers, runs sourcing events, negotiates inside limits a person signs off, reviews contracts and watches supplier performance. Every commitment waits for a person with the authority to approve it.
+Margin is an AI commercial operations platform. It discovers suppliers, runs sourcing events, negotiates inside limits a person signs off, reviews contracts and watches supplier performance. Every commitment waits for a person with the authority to approve it.
 
 This repository (MARGIN) holds the marketing site, the application and its backend in one Next.js project.
 
@@ -13,7 +13,7 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-The first request creates `data/meridian.db` and seeds a fictional demonstration workspace, Halden Fabrication Co. Sign in at `/login` with any of these accounts. Every account uses the password `meridian-demo`.
+The first request creates `data/meridian.db` and seeds a fictional demonstration workspace, Halden Fabrication Co. Sign in at `/login` with any of these accounts. Every account uses the password `margin-demo`.
 
 | Account | Role | Approval limit |
 |---|---|---|

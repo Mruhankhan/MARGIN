@@ -76,7 +76,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         Skip to content
       </a>
       <aside className="side">
-        <Link href="/app" className="side-brand" aria-label="Meridian home">
+        <Link href="/app" className="side-brand" aria-label="Margin home">
           <Wordmark size={21} />
         </Link>
         <div className="side-org">

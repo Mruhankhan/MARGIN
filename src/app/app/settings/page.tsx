@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const role = ROLES[ctx.role];
   return (
     <>
-      <PageHeader title="Settings" sub="Your account, your workspace and how Meridian is running." />
+      <PageHeader title="Settings" sub="Your account, your workspace and how Margin is running." />
       <div className="grid-2">
         <Panel title="Your account">
           <Dl

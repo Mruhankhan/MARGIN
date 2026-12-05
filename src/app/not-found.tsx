@@ -7,7 +7,7 @@ export default function NotFound() {
         <h1 className="display" style={{ fontSize: 34 }}>Page not found</h1>
         <p style={{ color: "var(--ink-2)", margin: "10px 0 20px" }}>The address may be mistyped, or the page has moved.</p>
         <Link href="/" style={{ color: "var(--forest)" }}>
-          Go to the Meridian home page
+          Go to the Margin home page
         </Link>
       </div>
     </main>

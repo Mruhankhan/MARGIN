@@ -17,7 +17,7 @@ export const SCORING_FACTORS = {
 export type ScoringFactor = keyof typeof SCORING_FACTORS;
 
 export const PROVENANCE = {
-  verified: { label: "Verified", rank: 4, description: "Confirmed by Meridian records or your team against source documents." },
+  verified: { label: "Verified", rank: 4, description: "Confirmed by Margin records or your team against source documents." },
   third_party: { label: "Third-party data", rank: 3, description: "From an external data provider, with source recorded." },
   supplier_provided: { label: "Supplier-provided", rank: 2, description: "Stated by the supplier; not independently checked." },
   ai_estimate: { label: "AI estimate", rank: 1, description: "Inferred by an AI agent; treat as a lead, not a fact." },

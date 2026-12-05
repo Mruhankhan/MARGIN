@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Meridian — AI commercial operations", template: "%s — Meridian" },
-  description: "Meridian researches suppliers, compares proposals, negotiates within the limits you set and watches every contract, with a person approving every commitment.",
+  title: { default: "Margin — AI commercial operations", template: "%s — Margin" },
+  description: "Margin researches suppliers, compares proposals, negotiates within the limits you set and watches every contract, with a person approving every commitment.",
 };
 
 // Applies the saved theme before paint to avoid a flash.

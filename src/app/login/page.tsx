@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="auth">
       <aside className="auth-side">
-        <Link href="/" aria-label="Meridian home" style={{ color: "inherit" }}>
+        <Link href="/" aria-label="Margin home" style={{ color: "inherit" }}>
           <Wordmark size={22} inverse />
         </Link>
         <div>
@@ -32,11 +32,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <main className="auth-main" id="main">
         <div className="auth-card">
           <h1 className="display" style={{ fontSize: 34, fontWeight: 400, marginBottom: 20 }}>
-            Sign in to Meridian
+            Sign in to Margin
           </h1>
           <SignInForm action={signInAction} next={next} />
           <p className="small ink2 mt-6">
-            New to Meridian?{" "}
+            New to Margin?{" "}
             <Link className="link" href="/demo">
               Request a demo
             </Link>

@@ -37,7 +37,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
       />
       <div className="grid-main-aside">
         <div className="stack">
-          <Panel title="What Meridian found">
+          <Panel title="What Margin found">
             <p>{o.description}</p>
             <div className="grid-2 mt-4">
               <div>

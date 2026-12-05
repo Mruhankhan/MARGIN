@@ -50,7 +50,7 @@ export function SiteFooter() {
           </div>
         </div>
         <p className="xs mt-6" style={{ color: "var(--ink-3)" }}>
-          Companies, people and figures shown on this site and in the demonstration workspace are fictional and for illustration only. © {new Date().getFullYear()} Meridian.
+          Companies, people and figures shown on this site and in the demonstration workspace are fictional and for illustration only. © {new Date().getFullYear()} Margin.
         </p>
       </div>
     </footer>

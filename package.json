@@ -2,7 +2,7 @@
   "name": "meridian",
   "version": "0.1.0",
   "private": true,
-  "description": "Meridian — AI commercial operations platform (repository: MARGIN)",
+  "description": "Margin — AI commercial operations platform (repository: MARGIN)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

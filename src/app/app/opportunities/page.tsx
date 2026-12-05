@@ -38,7 +38,7 @@ export default async function OpportunitiesPage() {
       </Metrics>
       <Panel flush>
         {rows.length === 0 ? (
-          <Empty title="No opportunities found">Run the analysis once you have purchase orders and quotations in Meridian.</Empty>
+          <Empty title="No opportunities found">Run the analysis once you have purchase orders and quotations in Margin.</Empty>
         ) : (
           <DataTable
             searchPlaceholder="Search opportunities"

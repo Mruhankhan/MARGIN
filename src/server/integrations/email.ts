@@ -23,7 +23,7 @@ export const sandboxEmail: EmailProvider = {
   key: "sandbox_email",
   configured: () => true,
   async send() {
-    return { ok: true, delivered: false, providerMessageId: null, note: "Stored in the Meridian sandbox outbox. Not delivered to any real recipient." };
+    return { ok: true, delivered: false, providerMessageId: null, note: "Stored in the Margin sandbox outbox. Not delivered to any real recipient." };
   },
 };
 

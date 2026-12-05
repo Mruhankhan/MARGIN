@@ -148,7 +148,7 @@ export interface CorridorPoint {
 }
 
 /**
- * The price corridor — Meridian's signature view. The band between target and
+ * The price corridor — Margin's signature view. The band between target and
  * maximum is the authority the AI was given; the two lines show each side's
  * offers converging (or not) round by round.
  */

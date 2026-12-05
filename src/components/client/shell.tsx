@@ -165,16 +165,16 @@ export function CommandPalette({ canRun, llm }: { canRun: boolean; llm: string }
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)} aria-haspopup="dialog">
         <Icon name="spark" size={14} />
-        <span className="hide-sm">Ask Meridian</span>
+        <span className="hide-sm">Ask Margin</span>
         <span className="kbd hide-sm">⌘K</span>
       </button>
       {open ? (
         <>
           <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="dialog" role="dialog" aria-modal="true" aria-label="Ask Meridian">
+          <div className="dialog" role="dialog" aria-modal="true" aria-label="Ask Margin">
             <form action={action} className="command-input">
               <Icon name="spark" />
-              <input ref={input} name="command" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tell Meridian what you need" aria-label="Command" disabled={!canRun} maxLength={1000} />
+              <input ref={input} name="command" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tell Margin what you need" aria-label="Command" disabled={!canRun} maxLength={1000} />
               <button type="submit" className="btn btn-primary btn-sm" disabled={pending || !canRun || text.trim().length < 4}>
                 {pending ? "Working…" : "Run"}
               </button>

@@ -51,7 +51,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
       />
       <div className="mb-4">
         <Notice tone="info" title="Searching your own records only">
-          No external supplier directory is connected, so Meridian does not invent new suppliers. Add prospects manually, or connect a directory in <Link className="link" href="/app/integrations">Integrations</Link>.
+          No external supplier directory is connected, so Margin does not invent new suppliers. Add prospects manually, or connect a directory in <Link className="link" href="/app/integrations">Integrations</Link>.
         </Notice>
       </div>
 

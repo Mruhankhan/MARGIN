@@ -25,7 +25,7 @@ export function SiteNav() {
   return (
     <header className="site-nav" data-scrolled={scrolled} data-open={open}>
       <div className="site-wrap site-nav-inner">
-        <Link href="/" aria-label="Meridian home">
+        <Link href="/" aria-label="Margin home">
           <Wordmark size={22} />
         </Link>
         <nav className="site-links" aria-label="Main">

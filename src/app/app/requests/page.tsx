@@ -32,7 +32,7 @@ export default async function RequestsPage() {
       <Panel flush>
         {rows.length === 0 ? (
           <Empty title="No purchase requests yet" action={canCreate ? <Link href="/app/requests/new" className="btn btn-primary">Create the first request</Link> : undefined}>
-            A request describes what you need. Meridian turns it into an RFQ, a comparison and, if you want, a negotiation.
+            A request describes what you need. Margin turns it into an RFQ, a comparison and, if you want, a negotiation.
           </Empty>
         ) : (
           <DataTable

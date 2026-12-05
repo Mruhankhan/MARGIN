@@ -1,4 +1,4 @@
-# Meridian development handoff
+# Margin development handoff
 
 Status as of December 2026. This document describes what is built, how it fits together and what is left. If it disagrees with the code, the code is right and this file needs fixing.
 
@@ -65,7 +65,7 @@ scripts/reset-db.ts        npm run db:reset
 These are seeded values and are reproduced by the "Supplier B negotiation scenario" tests.
 
 - The incumbent (Halvorsen Castings) charges $12.00. The target is $10.50 and the maximum is $11.25, at 10,000 units a month for 12 months.
-- Rounds: Northgate $11.80, Meridian $10.40, Northgate $11.45, Meridian $10.85, Northgate $11.20.
+- Rounds: Northgate $11.80, Margin $10.40, Northgate $11.45, Margin $10.85, Northgate $11.20.
 - $11.20 is within the price authority, but Northgate attached exclusivity and automatic renewal. Both are prohibited, so the negotiation is escalated and an approval is created.
 - Savings at $11.20 are ($12.00 − $11.20) × 120,000 = $96,000 a year.
 
@@ -83,7 +83,7 @@ The Claude path has not been exercised against the live API in this environment,
 
 Only two are real:
 
-- **Sandbox email:** `integrations/email.ts` accepts a message, records it in Meridian as a sandbox send and never delivers it.
+- **Sandbox email:** `integrations/email.ts` accepts a message, records it in Margin as a sandbox send and never delivers it.
 - **Claude:** as described above.
 
 Gmail, Outlook, ERP and supplier directory connectors are listed on the Integrations page as not connected. Their adapters declare an interface and report "not configured". No market price feed exists, so market intelligence only shows prices from the workspace's own quotes and orders.

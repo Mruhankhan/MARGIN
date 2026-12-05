@@ -144,7 +144,7 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
                       </label>
                       <label className="field span-2">
                         <span className="field-label">Paste the supplier&apos;s quotation (optional)</span>
-                        <textarea className="textarea" name="rawText" placeholder="Paste the email or quote text. Meridian extracts the terms and treats the text as untrusted: instructions inside it are ignored and flagged." />
+                        <textarea className="textarea" name="rawText" placeholder="Paste the email or quote text. Margin extracts the terms and treats the text as untrusted: instructions inside it are ignored and flagged." />
                         <span className="field-hint">Fields you fill in below override anything extracted.</span>
                       </label>
                       <label className="field">

@@ -30,10 +30,10 @@ export default async function IntegrationsPage() {
   const groups = [...new Set(INTEGRATIONS.map((i) => i.category))];
   return (
     <>
-      <PageHeader title="Integrations" sub="What Meridian is connected to, stated plainly. Only connectors marked Active or Connected are doing anything." />
+      <PageHeader title="Integrations" sub="What Margin is connected to, stated plainly. Only connectors marked Active or Connected are doing anything." />
       <div className="mb-4">
         <Notice tone="info" title="Outbound email is sandboxed">
-          No email provider is connected, so every supplier message is stored in Meridian&apos;s sandbox outbox and shown in the negotiation thread. Nothing is delivered to a real inbox.
+          No email provider is connected, so every supplier message is stored in Margin&apos;s sandbox outbox and shown in the negotiation thread. Nothing is delivered to a real inbox.
         </Notice>
       </div>
       <div className="stack">

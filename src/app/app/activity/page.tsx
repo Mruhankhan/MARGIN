@@ -107,7 +107,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         )
       ) : runs.length === 0 ? (
         <Panel>
-          <Empty title="No AI commands yet">Press Ask Meridian in the top bar and describe what you need, for example &ldquo;Find three suppliers for aluminum enclosures&rdquo;.</Empty>
+          <Empty title="No AI commands yet">Press Ask Margin in the top bar and describe what you need, for example &ldquo;Find three suppliers for aluminum enclosures&rdquo;.</Empty>
         </Panel>
       ) : (
         <div className="stack">

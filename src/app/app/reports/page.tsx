@@ -14,7 +14,7 @@ export default async function ReportsPage() {
     <>
       <PageHeader
         title="Reports"
-        sub="Spend and savings for the last twelve months, from purchase orders recorded in Meridian."
+        sub="Spend and savings for the last twelve months, from purchase orders recorded in Margin."
         actions={
           <a className="btn" href="/app/reports/export" download>
             Download CSV
