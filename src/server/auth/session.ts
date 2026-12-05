@@ -60,3 +60,25 @@ export async function requireCtx(): Promise<Ctx> {
   if (!ctx) redirect("/login");
   return ctx;
 }
+
+/**
+ * Demo workspace only: switch to another fictional user in the same demo
+ * organization, so segregation of duties can be exercised without passwords.
+ */
+export async function switchDemoUser(current: Ctx, userId: string) {
+  if (!current.isDemoOrg) throw new Error("User switching is only available in the demonstration workspace.");
+  const target = ctxForUser(userId);
+  if (!target || target.orgId !== current.orgId) throw new Error("That user is not in this workspace.");
+  const jar = await cookies();
+  const old = jar.get(SESSION_COOKIE)?.value;
+  if (old) db().run("DELETE FROM sessions WHERE id = ?", [old]);
+  const id = randomBytes(32).toString("base64url");
+  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  db().run("INSERT INTO sessions (id, user_id, org_id, expires_at, created_at) VALUES (?,?,?,?,?)", [id, target.userId, target.orgId, expires.toISOString(), new Date().toISOString()]);
+  jar.set(SESSION_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
+  recordAudit({ orgId: current.orgId, actor: { type: "user", ctx: current }, action: "auth.switched_demo_user", entityType: "user", entityId: target.userId, authorization: "demo workspace", result: "success" });
+}
+
+export function demoUsers(orgId: string) {
+  return db().all<{ id: string; name: string; title: string | null; role: string; approval_limit: number }>("SELECT id, name, title, role, approval_limit FROM users WHERE org_id = ? ORDER BY name", [orgId]);
+}

@@ -1,0 +1,43 @@
+import "server-only";
+import { revalidatePath } from "next/cache";
+import { requireCtx } from "@/server/auth/session";
+import { ForbiddenError, NotFoundError, ValidationError, type Ctx } from "@/server/services/context";
+import { InvalidTransitionError } from "@/server/domain/negotiation";
+
+export interface ActionResult {
+  ok: boolean;
+  error?: string;
+  message?: string;
+  redirect?: string;
+  data?: unknown;
+}
+
+type Out = void | string | { message?: string; redirect?: string; data?: unknown };
+
+/**
+ * Runs a server action with the authenticated context. Known domain errors become
+ * user-facing messages; anything else is logged and reported generically.
+ */
+export async function run(fn: (ctx: Ctx) => Out | Promise<Out>, revalidate: string[] = []): Promise<ActionResult> {
+  const ctx = await requireCtx();
+  try {
+    const out = await fn(ctx);
+    for (const p of revalidate) revalidatePath(p, "layout");
+    if (typeof out === "string") return { ok: true, message: out };
+    return { ok: true, ...(out ?? {}) };
+  } catch (err) {
+    if (err instanceof ForbiddenError || err instanceof ValidationError || err instanceof NotFoundError || err instanceof InvalidTransitionError) {
+      return { ok: false, error: err.message };
+    }
+    console.error("[meridian] action failed", err);
+    return { ok: false, error: "Something went wrong on the server. Nothing was changed; try again." };
+  }
+}
+
+export const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+export const opt = (fd: FormData, k: string) => {
+  const v = str(fd, k);
+  return v === "" ? undefined : v;
+};
+export const list = (fd: FormData, k: string) => fd.getAll(k).map(String).map((s) => s.trim()).filter(Boolean);
+export const bool = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";

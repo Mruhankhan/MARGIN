@@ -86,7 +86,7 @@ export function db(): Db {
 }
 
 /** Test helper: replace the process database with a fresh in-memory instance. */
-export function useTestDb(seed = true): Db {
+export function createTestDb(seed = true): Db {
   const instance = createDb(":memory:");
   globalForDb.__meridianDb = instance;
   if (seed) {
