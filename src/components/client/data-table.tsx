@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/ui";
 
 export interface Column {
   key: string;
@@ -24,6 +25,8 @@ export interface Filter {
   key: string;
   label: string;
   options: { value: string; label: string }[];
+  /** Show as a row of segmented tabs with live counts instead of a dropdown. */
+  tabs?: boolean;
 }
 
 export function DataTable({
@@ -34,6 +37,7 @@ export function DataTable({
   pageSize = 15,
   empty = "Nothing matches these filters.",
   initialSort,
+  initialFilter,
   caption,
   tools,
 }: {
@@ -44,12 +48,13 @@ export function DataTable({
   pageSize?: number;
   empty?: ReactNode;
   initialSort?: { key: string; dir: "asc" | "desc" };
+  initialFilter?: Record<string, string>;
   caption?: string;
   tools?: ReactNode;
 }) {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [active, setActive] = useState<Record<string, string>>({});
+  const [active, setActive] = useState<Record<string, string>>(initialFilter ?? {});
   const [sort, setSort] = useState(initialSort ?? null);
   const [page, setPage] = useState(0);
 
@@ -86,19 +91,43 @@ export function DataTable({
   return (
     <div>
       <div className="table-tools">
-        <input
-          className="input input-sm"
-          style={{ maxWidth: 260 }}
-          type="search"
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(0);
-          }}
-        />
-        {filters.map((f) => (
+        <div className="table-search">
+          <Icon name="search" size={14} />
+          <input
+            className="input input-sm"
+            type="search"
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(0);
+            }}
+          />
+        </div>
+        {filters.map((f) =>
+          f.tabs ? (
+            <div key={f.key} className="seg" role="group" aria-label={f.label}>
+              {[{ value: "", label: "All" }, ...f.options].map((o) => {
+                const n = o.value ? rows.filter((r) => r.filter?.[f.key] === o.value).length : rows.length;
+                if (o.value && n === 0) return null;
+                return (
+                  <button
+                    key={o.value || "all"}
+                    type="button"
+                    aria-pressed={(active[f.key] ?? "") === o.value}
+                    onClick={() => {
+                      setActive((a) => ({ ...a, [f.key]: o.value }));
+                      setPage(0);
+                    }}
+                  >
+                    {o.label}
+                    <span className="seg-count">{n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
           <select
             key={f.key}
             className="select select-sm"
@@ -117,7 +146,8 @@ export function DataTable({
               </option>
             ))}
           </select>
-        ))}
+          ),
+        )}
         {(q || Object.values(active).some(Boolean)) && (
           <button
             type="button"
@@ -146,9 +176,11 @@ export function DataTable({
                   ) : (
                     <button type="button" onClick={() => toggleSort(c.key)}>
                       {c.label}
-                      <span aria-hidden="true" className="muted">
-                        {sort?.key === c.key ? (sort.dir === "asc" ? "↑" : "↓") : ""}
-                      </span>
+                      {sort?.key === c.key ? (
+                        <span aria-hidden="true" className="sort-mark">
+                          <Icon name={sort.dir === "asc" ? "up" : "down"} size={12} />
+                        </span>
+                      ) : null}
                     </button>
                   )}
                 </th>
@@ -158,7 +190,7 @@ export function DataTable({
           <tbody>
             {slice.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="muted" style={{ padding: "28px 16px", textAlign: "center" }}>
+                <td colSpan={columns.length} className="table-empty">
                   {empty}
                 </td>
               </tr>

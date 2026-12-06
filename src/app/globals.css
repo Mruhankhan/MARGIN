@@ -1,6 +1,6 @@
 /* Hallmark · shape: Bento Grid (/), app screen (/app) · genre: modern-minimal · theme: brand · redesign: full · draw: 69b0bf
- * paper: #eeede8 (stone) · accent: #1e4636 (forest), copper #a65a2c as the second ink · display: Newsreader · body: IBM Plex Sans · hero: Stage (/), split (/login, /signup) · nav: edge-aligned bar · footer: mast · signature: the negotiation that stops and waits for a person
- * axes: light/roman-serif/cool · posture: Restrained · contrast: pass · fold: pass · v2.0.0 */
+ * paper: #f8f6f1 (ivory, "Margin daylight") · accent: #4c60c4 (periwinkle), lavender #5a46b5 for human authority, powder blue for agents · headings: Geist · body: IBM Plex Sans · documents and wordmark: Newsreader · hero: Stage (/), split (/login, /signup) · nav: edge-aligned bar · footer: mast · signature: the negotiation that stops and waits for a person
+ * axes: light/grotesk/cool · posture: Restrained · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R3 V4 · weakest: R (the page is long on words), cut to one idea per section and moved the product samples into one bento
  * tokens: the project's own names stay (--paper, --ink, --forest…); Hallmark's roles alias them below. See DESIGN.md. */
 @import "@fontsource-variable/newsreader/opsz.css";
@@ -8,34 +8,35 @@
 @import "@fontsource/ibm-plex-sans/400.css";
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource-variable/geist/index.css";
 
 :root {
-  /* Surfaces: cool mineral stone, not cream */
-  --paper: #eeede8;
-  --surface: #f8f7f4;
-  --raised: #fcfcfa;
-  --sunken: #e6e5df;
-  --line: #d8d7d0;
-  --line-strong: #bcbbb3;
+  /* Surfaces: Margin daylight, warm ivory shared with the home page (daylight.css) */
+  --paper: #f8f6f1;
+  --surface: #fdfcfa;
+  --raised: #ffffff;
+  --sunken: #f1f2f7;
+  --line: #e6e3dc;
+  --line-strong: #d3d6e2;
 
-  /* Ink: graphite */
-  --ink: #1c2024;
-  --ink-2: #4f555b;
-  --ink-3: #62676c;
-  --ink-inverse: #f4f3ef;
+  /* Ink: navy */
+  --ink: #141a2e;
+  --ink-2: #474f66;
+  --ink-3: #5f677d;
+  --ink-inverse: #ffffff;
   /* Text on a filled status colour (the stop flag) */
-  --ink-on-signal: #fbfaf7;
+  --ink-on-signal: #ffffff;
   /* Input and control edges: 3:1 against the surfaces they sit on */
-  --field-edge: #8a8a82;
+  --field-edge: #9a9fb2;
 
-  /* Brand */
-  --forest: #1e4636;
-  --forest-hover: #163428;
-  --forest-tint: #e1eae4;
-  --forest-ink: #1b4a37;
-  --copper: #a65a2c;
-  --copper-ink: #9a5126;
-  --copper-tint: #f2e5da;
+  /* Brand: periwinkle action (named forest for history); lavender for human authority (named copper) */
+  --forest: #4c60c4;
+  --forest-hover: #4153b0;
+  --forest-tint: #e6ebfb;
+  --forest-ink: #3d50b0;
+  --copper: #7a66d6;
+  --copper-ink: #5a46b5;
+  --copper-tint: #eeeafb;
 
   /* The dark band (oversight section, sign-in side panel). Same in both themes. */
   --band: #1b2421;
@@ -54,24 +55,25 @@
   --google-ink: #1f1f1f;
 
   /* Status — always paired with an icon or word */
-  --good: #2c6b45;
-  --good-tint: #e2eee5;
-  --warn: #87590f;
-  --warn-tint: #f5ebd6;
-  --bad: #a1372a;
-  --bad-tint: #f6e2de;
-  --info: #3a5876;
-  --info-tint: #e3e9f0;
+  --good: #1e6a48;
+  --good-tint: #e2f2ea;
+  --warn: #85560f;
+  --warn-tint: #f8ecd6;
+  --bad: #a0322a;
+  --bad-tint: #fae5e2;
+  --info: #1d6690;
+  --info-tint: #e3f0f8;
 
   /* Chart series (validated: scripts/validate_palette.js) */
-  --series-ours: #00826f;
-  --series-supplier: #d0702f;
-  --series-neutral: #8c9197;
-  --grid: #e4e3dd;
+  --series-ours: #4c60c4;
+  --series-supplier: #c4761f;
+  --series-neutral: #8a90a3;
+  --grid: #ebe8e1;
 
   /* Type */
   --font-display: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
   --font-ui: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-head: "Geist Variable", "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
 
   /* Scale (1.2 minor third on 14px UI base) */
   --t-xs: 11.5px;
@@ -95,13 +97,13 @@
   --s12: 48px;
   --s16: 64px;
 
-  --r-sm: 3px;
-  --r-md: 6px;
-  --r-lg: 10px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
 
-  --shadow-pop: 0 1px 2px rgb(28 32 36 / 0.06), 0 8px 24px rgb(28 32 36 / 0.12);
-  --shadow-lift: 0 1px 2px rgb(28 32 36 / 0.05);
-  --scrim: rgb(20 23 25 / 0.32);
+  --shadow-pop: 0 1px 2px rgb(20 26 46 / 0.06), 0 18px 44px -12px rgb(62 76 140 / 0.28);
+  --shadow-lift: 0 1px 2px rgb(20 26 46 / 0.05), 0 6px 18px -10px rgb(62 76 140 / 0.18);
+  --scrim: rgb(20 26 46 / 0.28);
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--forest);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
@@ -171,8 +173,18 @@
 
   /* App chrome */
   --topbar-h: 56px;
-  --control-h: 36px;
-  --control-h-sm: 32px;
+  --control-h: 40px;
+  --control-h-sm: 34px;
+
+  /* Text fields: a faint periwinkle wash that turns white on focus */
+  --field-bg: #f6f7fc;
+  --field-bg-hover: #f1f3fb;
+  --field-bg-focus: #ffffff;
+  --field-line: #dcdfeb;
+  --field-line-hover: #c3c8dc;
+  --field-placeholder: #8e95ab;
+  --field-inset: inset 0 1px 2px rgb(20 26 46 / 0.04);
+  --field-ring: 0 0 0 4px rgb(76 96 196 / 0.14), 0 1px 2px rgb(76 96 196 / 0.12);
   color-scheme: light;
 }
 
@@ -193,41 +205,49 @@
 }
 
 html[data-theme="dark"] {
-  --paper: #141719;
-  --surface: #1b1f22;
-  --raised: #22272a;
-  --sunken: #101214;
-  --line: #2d3337;
-  --line-strong: #434b50;
-  --ink: #e7e5df;
-  --ink-2: #b2b4b1;
-  --ink-3: #868b8c;
-  --ink-inverse: #141719;
+  --paper: #10141f;
+  --surface: #161b28;
+  --raised: #1b2130;
+  --sunken: #0d111a;
+  --line: #262d3e;
+  --line-strong: #384055;
+  --ink: #eceef5;
+  --ink-2: #b3b8c8;
+  --ink-3: #8b91a5;
+  --ink-inverse: #10141f;
   --ink-on-signal: #fbfaf7;
-  --field-edge: #6a7470;
-  --forest: #6fb08f;
-  --forest-hover: #84c0a1;
-  --forest-tint: #1d2e26;
-  --forest-ink: #8cc5a6;
-  --copper: #d98d5e;
-  --copper-ink: #d98d5e;
-  --copper-tint: #33241b;
-  --good: #6fb08f;
-  --good-tint: #1d2e26;
-  --warn: #d9a650;
-  --warn-tint: #33291a;
-  --bad: #e07a6a;
-  --bad-tint: #361e1b;
-  --info: #8fb0d1;
-  --info-tint: #1c2733;
-  --series-ours: #4fa37c;
-  --series-supplier: #d4743a;
-  --series-neutral: #7d8386;
-  --grid: #2a3034;
+  --field-edge: #5b6378;
+  --forest: #7f93ea;
+  --forest-hover: #97a8f0;
+  --forest-tint: #1f2744;
+  --forest-ink: #a7b5f3;
+  --copper: #a593e8;
+  --copper-ink: #b9abef;
+  --copper-tint: #272240;
+  --good: #7fc9a3;
+  --good-tint: #16291f;
+  --warn: #e0b265;
+  --warn-tint: #30271a;
+  --bad: #ec8f86;
+  --bad-tint: #36201e;
+  --info: #8cc4e6;
+  --info-tint: #16263a;
+  --series-ours: #7f93ea;
+  --series-supplier: #cf8436;
+  --series-neutral: #7d8396;
+  --grid: #232a3a;
   --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.5);
   --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.3);
   --scrim: rgb(0 0 0 / 0.5);
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--forest);
+  --field-bg: #171c2a;
+  --field-bg-hover: #1b2131;
+  --field-bg-focus: #1e2436;
+  --field-line: #2f3648;
+  --field-line-hover: #434b62;
+  --field-placeholder: #7a8197;
+  --field-inset: inset 0 1px 2px rgb(0 0 0 / 0.25);
+  --field-ring: 0 0 0 4px rgb(127 147 234 / 0.22);
   color-scheme: dark;
 }
 
@@ -270,7 +290,9 @@ h2,
 h3,
 h4 {
   margin: 0;
+  font-family: var(--font-head);
   font-weight: 500;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   overflow-wrap: break-word;
   min-width: 0;

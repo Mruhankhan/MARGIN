@@ -36,12 +36,16 @@ export interface RequestRow {
   status: string;
   requester_id: string | null;
   requester_name: string | null;
+  /** The supplier of the request's latest negotiation, when there is one. */
+  supplier_name?: string | null;
   created_at: string;
 }
 
 export async function listRequests(ctx: Ctx, f: { status?: string; q?: string } = {}): Promise<RequestRow[]> {
   const rows = await db().all<RequestRow>(
-    `SELECT r.*, u.name AS requester_name FROM purchase_requests r LEFT JOIN users u ON u.id = r.requester_id WHERE r.org_id = ? ORDER BY r.created_at DESC`,
+    `SELECT r.*, u.name AS requester_name,
+       (SELECT s.name FROM negotiations n JOIN suppliers s ON s.id = n.supplier_id WHERE n.org_id = r.org_id AND n.request_id = r.id ORDER BY n.created_at DESC LIMIT 1) AS supplier_name
+     FROM purchase_requests r LEFT JOIN users u ON u.id = r.requester_id WHERE r.org_id = ? ORDER BY r.created_at DESC`,
     [ctx.orgId],
   );
   const q = f.q?.toLowerCase();

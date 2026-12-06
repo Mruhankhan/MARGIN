@@ -9,7 +9,7 @@ import { unreadCount } from "@/server/services/notifications";
 import { can } from "@/server/services/context";
 import { llmConfigured } from "@/server/integrations/llm";
 import { ROLES } from "@/server/auth/rbac";
-import { Icon } from "@/components/ui";
+import { Icon, initials } from "@/components/ui";
 import { Wordmark } from "@/components/brand";
 import { SideNav, ShellFrame, MenuButton, ThemeToggle, TopSearch, CommandPalette, type NavItem } from "@/components/client/shell";
 import { selectOrganizationAction } from "../account-actions";
@@ -87,17 +87,27 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Wordmark size={21} />
         </Link>
         <div className="side-org">
-          <strong>{ctx.orgName}</strong>
-          {memberships.length > 1 ? `${memberships.length} organizations` : "Organization"}
+          <span className="avatar" aria-hidden="true">
+            {initials(ctx.orgName)}
+          </span>
+          <span className="side-org-text">
+            <strong>{ctx.orgName}</strong>
+            {memberships.length > 1 ? `${memberships.length} organizations` : "Workspace"}
+          </span>
         </div>
         <SideNav groups={groups} />
-        <div className="side-org ws-side-foot">
-          <strong>{ctx.name}</strong>
-          {roleName(ctx.role)}
-          {ctx.approvalLimit > 0 ? `, approves up to $${ctx.approvalLimit.toLocaleString("en-US")}` : ", no approval authority"}
-          <form action="/auth/signout" method="post" className="mt-2">
-            <button type="submit" className="btn btn-ghost btn-sm ws-side-signout">
-              Sign out
+        <div className="side-foot">
+          <span className="avatar" data-kind="person" aria-hidden="true">
+            {initials(ctx.name)}
+          </span>
+          <span className="side-org-text">
+            <strong>{ctx.name}</strong>
+            {roleName(ctx.role)}
+            {ctx.approvalLimit > 0 ? `, approves up to $${ctx.approvalLimit.toLocaleString("en-US")}` : ", no approval authority"}
+          </span>
+          <form action="/auth/signout" method="post" className="side-signout">
+            <button type="submit" className="btn btn-ghost btn-sm btn-icon" aria-label="Sign out" title="Sign out">
+              <Icon name="logout" size={14} />
             </button>
           </form>
         </div>
@@ -119,8 +129,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
             <ThemeToggle />
             <details className="user-menu">
-              <summary className="btn btn-ghost btn-sm" aria-label="Account and organizations">
-                <Icon name="user" size={14} />
+              <summary className="btn btn-ghost btn-sm user-chip" aria-label="Account and organizations">
+                <span className="avatar avatar-sm" data-kind="person" aria-hidden="true">
+                  {initials(ctx.name)}
+                </span>
                 <span className="hide-sm">{ctx.name.split(" ")[0]}</span>
               </summary>
               <div className="panel user-menu-pop">

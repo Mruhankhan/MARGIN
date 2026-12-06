@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 type IconName =
   | "home" | "activity" | "bell" | "inbox" | "search" | "building" | "layers" | "scale" | "handshake" | "file" | "gauge"
   | "spark" | "globe" | "check" | "shield" | "plug" | "chart" | "settings" | "plus" | "alert" | "info" | "lock" | "x"
-  | "menu" | "chevron" | "arrow" | "sun" | "moon" | "command" | "stop" | "user" | "upload" | "sort";
+  | "menu" | "chevron" | "arrow" | "sun" | "moon" | "command" | "stop" | "user" | "upload" | "sort"
+  | "logout" | "up" | "down" | "calendar";
 
 const PATHS: Record<IconName, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />,
@@ -41,6 +42,10 @@ const PATHS: Record<IconName, ReactNode> = {
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   upload: <path d="M12 16V4M6 10l6-6 6 6M4 20h16" />,
   sort: <path d="M8 4v16M8 4 4 8M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4" />,
+  logout: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h11" />,
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
+  down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  calendar: <path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5" />,
 };
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
@@ -51,6 +56,21 @@ export function Icon({ name, size = 16, className }: { name: IconName; size?: nu
   );
 }
 export type { IconName };
+
+/** First and last initials, for avatars. */
+export function initials(name: string) {
+  const parts = name.trim().split(" ").filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "M";
+}
+
+/** Initials in a soft tile: periwinkle for an organization, a lavender circle for a person. */
+export function Avatar({ name, person, size }: { name: string; person?: boolean; size?: "sm" }) {
+  return (
+    <span className={`avatar${size === "sm" ? " avatar-sm" : ""}`} data-kind={person ? "person" : undefined} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
 
 export function PageHeader({ title, sub, crumbs, actions }: { title: ReactNode; sub?: ReactNode; crumbs?: { href: string; label: string }[]; actions?: ReactNode }) {
   return (

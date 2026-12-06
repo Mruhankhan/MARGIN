@@ -152,12 +152,6 @@
 }
 
 /* ---------- Shell (layout) ---------- */
-.ws-side-foot {
-  margin-top: auto;
-}
-.btn.ws-side-signout {
-  padding-left: 0;
-}
 .ws-bell {
   position: relative;
 }

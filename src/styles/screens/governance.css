@@ -19,19 +19,20 @@
   border-top: 0;
   padding-top: 0;
 }
-.panel-body-flush > .gov-sections > .gov-section {
-  padding-left: var(--s4);
-  padding-right: var(--s4);
+.panel-body-flush .gov-sections > .gov-section {
+  padding-left: var(--s6);
+  padding-right: var(--s6);
 }
-.panel-body-flush > .gov-sections > .gov-section:first-child {
-  padding-top: var(--s4);
+.panel-body-flush .gov-sections > .gov-section:first-child {
+  padding-top: var(--s6);
 }
 .gov-section-head {
   min-width: 0;
 }
 .gov-section-title {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-head);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   font-size: var(--t-lg);
   line-height: 1.2;
   text-wrap: balance;
@@ -40,6 +41,7 @@
   margin: 0;
 }
 .gov-section-note {
+  clear: left;
   margin-top: var(--s1);
   font-size: var(--t-sm);
   color: var(--ink-3);
@@ -397,5 +399,100 @@
 @media (prefers-reduced-motion: reduce) {
   .gov-section .checkline input {
     transition: none;
+  }
+}
+
+/* ---------- Purchase requests ---------- */
+.req-due {
+  color: var(--ink-2);
+}
+.req-due[data-late="true"] {
+  color: var(--bad);
+  font-weight: 500;
+}
+
+/* ---------- Request detail ---------- */
+.req-byline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.req-track {
+  list-style: none;
+  margin: 0 0 var(--s4);
+  padding: var(--s4) var(--s5);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.req-track li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-top: 22px;
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  min-width: 0;
+}
+/* The line between stages; done stretches are periwinkle. */
+.req-track li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  right: -2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--line);
+}
+.req-track li:last-child::before {
+  display: none;
+}
+.req-track li[data-state="done"]::before {
+  background: var(--forest);
+}
+.req-track-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--raised);
+}
+.req-track li[data-state="done"] .req-track-dot {
+  border-color: var(--forest);
+  background: var(--forest);
+}
+.req-track li[data-state="current"] .req-track-dot {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 4px var(--forest-tint);
+}
+.req-track li[data-waiting="true"] .req-track-dot {
+  border-color: var(--copper);
+  box-shadow: 0 0 0 4px var(--copper-tint);
+}
+.req-track li[data-state="current"],
+.req-track li[data-state="done"] {
+  color: var(--ink);
+}
+.req-track li[data-state="current"] .req-track-label {
+  font-weight: 500;
+}
+.req-track-note {
+  font-size: var(--t-xs);
+  color: var(--copper-ink);
+}
+@media (max-width: 760px) {
+  .req-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: var(--s4);
+  }
+  .req-track li:nth-child(3)::before {
+    display: none;
   }
 }

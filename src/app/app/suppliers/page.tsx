@@ -56,7 +56,7 @@ export default async function SuppliersPage() {
               { key: "risk", label: "Risk", hideSm: true },
               { key: "score", label: "Score", align: "right" },
               { key: "onTime", label: "On time", align: "right", hideSm: true },
-              { key: "spend", label: "Spend, 12 months", align: "right" },
+              { key: "spend", label: "Spend, 12 months", align: "right", hideSm: true },
             ]}
             rows={rows.map((s) => ({
               id: s.id,

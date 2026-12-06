@@ -19,7 +19,7 @@ export function SideNav({ groups }: { groups: { label: string; items: NavItem[] 
   const path = usePathname();
   const current = (href: string) => (href === "/app" ? path === "/app" : path === href || path.startsWith(href + "/"));
   return (
-    <nav aria-label="Main" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <nav aria-label="Main" className="side-nav">
       {groups.map((g) => (
         <div key={g.label} className="side-group">
           <div className="side-group-label">{g.label}</div>
@@ -163,7 +163,7 @@ export function CommandPalette({ canRun, llm }: { canRun: boolean; llm: string }
   const data = state?.ok ? (state.data as RunData) : null;
   return (
     <>
-      <button type="button" className="btn" onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button type="button" className="btn btn-ask" onClick={() => setOpen(true)} aria-haspopup="dialog">
         <Icon name="spark" size={14} />
         <span className="hide-sm">Ask Margin</span>
         <span className="kbd hide-sm">⌘K</span>
