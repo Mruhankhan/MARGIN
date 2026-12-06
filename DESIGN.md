@@ -41,6 +41,16 @@ Dark mode is `html[data-theme="dark"]` and is derived, not inverted. App space u
 - Every region that loads data shows its empty state: what belongs there and the one action that fills it.
 - The accent marks only the primary action, the current item and state.
 
+## Marketing page: "Margin daylight"
+The public home page (`/`) has its own light pastel theme in `src/styles/marketing.css`, scoped to `.site.mk`. Sign-in, onboarding, invitations and the app keep the light system above. No dark sections anywhere on the page.
+- Colour: warm ivory ground (`--mk-bg` #f8f6f1), navy ink #141a2e, periwinkle #4c60c4 for the one primary action, powder blue #86c1e4 for anything an agent does, lavender #a593e8 for human authority (limits, approvals, people), soft amber and rose for risk. Each pastel marks (lines, dots, fills); its `-ink` partner (e.g. `--mk-cyan-ink`) carries text, so contrast holds. Literals live only in `:root` as `--mk-*`.
+- Light: low-saturation washes only, powder blue to ivory with a breath of lavender at one corner, on the hero and the close. Never a purple-to-blue gradient.
+- Surfaces: light glass (white at 72% with a backdrop blur and a white hairline) for the hero workspace, its floating cards, the sticky nav and secondary buttons; soft periwinkle-tinted shadows. The contract is a paper document.
+- Signature: the lavender authority line, the limit agents work beneath and only people cross.
+- Type: Geist for the marketing voice, IBM Plex Sans inside product pictures, Newsreader for the contract document and the wordmark.
+- Motion: GSAP with ScrollTrigger only, plus a live activity feed and cursor parallax. Everything renders complete without JavaScript; under reduced motion nothing moves.
+- Truth: every company, person and figure on the page is illustrative and labelled so.
+
 ## Motion
 - Character: still. Motion is state only (press, menu, drawer); no reveals. Under reduced motion, everything ends at once.
 
