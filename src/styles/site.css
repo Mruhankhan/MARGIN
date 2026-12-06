@@ -198,14 +198,46 @@
 }
 
 /* ---------- Sign-in, onboarding and invitation pages ---------- */
+/* The frame wears the home page's daylight palette (daylight.css): ivory, navy ink, periwinkle action, a pastel wash. */
 .auth {
+  --paper: var(--mk-bg);
+  --surface: var(--mk-surface-solid);
+  --raised: var(--mk-surface-solid);
+  --sunken: var(--mk-bg-2);
+  --line: var(--mk-line);
+  --line-strong: var(--mk-line-2);
+  --ink: var(--mk-ink);
+  --ink-2: var(--mk-ink-2);
+  --ink-3: var(--mk-ink-3);
+  --ink-inverse: var(--mk-on-blue);
+  --ink-on-signal: var(--mk-on-blue);
+  --forest: var(--mk-blue-fill);
+  --forest-hover: var(--mk-blue-hover);
+  --forest-tint: var(--mk-blue-soft);
+  --forest-ink: var(--mk-blue-ink);
+  --focus: 0 0 0 2px var(--mk-bg), 0 0 0 4px var(--mk-blue-ink);
+  --color-accent: var(--mk-blue-fill);
+  --color-focus: var(--mk-blue-ink);
   min-height: 100svh;
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  background: var(--mk-bg);
+  color: var(--mk-ink);
+  font-family: var(--mk-font);
+}
+.auth .btn {
+  border-radius: 999px;
+  font-family: var(--mk-font);
+}
+.auth-home {
+  --forest: var(--mk-brand-mark);
 }
 .auth-side {
-  background: var(--band);
-  color: var(--band-ink);
+  background:
+    radial-gradient(70% 55% at 100% 0%, var(--mk-wash-2), transparent 70%),
+    linear-gradient(160deg, var(--mk-wash) 0%, var(--mk-bg) 85%);
+  border-right: 1px solid var(--mk-line);
+  color: var(--mk-ink);
   padding: var(--space-xl) var(--space-2xl);
   display: flex;
   flex-direction: column;
@@ -213,8 +245,8 @@
   gap: var(--space-xl);
 }
 .auth-side h2 {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--mk-font);
+  font-weight: 500;
   font-size: var(--text-section);
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -223,12 +255,12 @@
 .auth-side-copy {
   margin-top: var(--space-lg);
   font-size: var(--text-md);
-  color: var(--band-ink-2);
+  color: var(--mk-ink-2);
   max-width: 45ch;
 }
 .auth-note {
   font-size: var(--text-sm);
-  color: var(--band-ink-2);
+  color: var(--mk-ink-3);
 }
 .auth-main {
   display: grid;
@@ -239,8 +271,8 @@
   width: min(440px, 100%);
 }
 .auth-title {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--mk-font);
+  font-weight: 500;
   font-size: var(--text-display-s);
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -330,7 +362,7 @@
   padding-left: 1.2em;
   display: grid;
   gap: var(--space-sm);
-  color: var(--band-ink-2);
+  color: var(--mk-ink-2);
   max-width: 40ch;
 }
 .auth-home {

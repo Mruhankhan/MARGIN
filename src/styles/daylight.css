@@ -1,0 +1,67 @@
+/* Margin daylight: the light pastel palette shared by the home page (marketing.css) and the sign-in, onboarding and invitation frame (site.css .auth). Every literal lives here, at :root. */
+@import "@fontsource-variable/geist/index.css";
+
+:root {
+  /* Margin daylight: ivory paper, navy ink, soft pastel accents. Pastels mark; their -ink partners carry text. */
+  --mk-bg: #f8f6f1;
+  --mk-bg-2: #f2f3f8;
+  --mk-wash: #e8edf9;
+  --mk-wash-2: #efeaf8;
+  --mk-surface: rgb(255 255 255 / 0.72);
+  --mk-surface-solid: #fdfcfa;
+  --mk-surface-2: #f3f5fb;
+  --mk-surface-3: #e7ecf9;
+  --mk-line: #e6e3dc;
+  --mk-line-2: #d5d9e5;
+  --mk-glass-line: rgb(255 255 255 / 0.85);
+  --mk-ink: #141a2e;
+  --mk-ink-2: #474f66;
+  --mk-ink-3: #5f677d;
+  --mk-blue: #8ea6ef;
+  --mk-blue-fill: #4c60c4;
+  --mk-blue-hover: #4153b0;
+  --mk-blue-ink: #3d50b0;
+  --mk-blue-soft: #e3e9fb;
+  --mk-blue-soft-hover: #d6dff9;
+  --mk-on-blue: #ffffff;
+  --mk-cyan: #86c1e4;
+  --mk-cyan-ink: #1d6690;
+  --mk-cyan-dim: rgb(134 193 228 / 0.22);
+  --mk-cyan-line: rgb(134 193 228 / 0.55);
+  --mk-mask: #000;
+  --mk-violet: #a593e8;
+  --mk-violet-ink: #5a46b5;
+  --mk-violet-dim: rgb(165 147 232 / 0.16);
+  --mk-violet-line: rgb(165 147 232 / 0.6);
+  --mk-amber: #e6b26c;
+  --mk-amber-ink: #85560f;
+  --mk-amber-dim: rgb(230 178 108 / 0.2);
+  --mk-red: #e79892;
+  --mk-red-ink: #a0322a;
+  --mk-red-dim: rgb(231 152 146 / 0.2);
+  --mk-green: #8ccdae;
+  --mk-green-ink: #1e6a48;
+  --mk-green-dim: rgb(140 205 174 / 0.22);
+  --mk-blue-dim: rgb(142 166 239 / 0.2);
+  --mk-grid-line: rgb(76 96 196 / 0.06);
+  --mk-paper: #fffdf8;
+  --mk-paper-line: #e8e3d8;
+  --mk-paper-ink: #1c2024;
+  --mk-paper-ink-2: #555b62;
+  --mk-hl-bad: #fbd9d5;
+  --mk-hl-warn: #f8e6c2;
+  --mk-hl-ok: #d6efe2;
+  --mk-note-bad: #a0322a;
+  --mk-note-warn: #85560f;
+  --mk-note-ok: #1e6a48;
+  --mk-shadow-stage: 0 50px 110px -50px rgb(62 76 140 / 0.32), 0 12px 30px -18px rgb(62 76 140 / 0.18);
+  --mk-shadow-float: 0 28px 60px -24px rgb(62 76 140 / 0.34), 0 2px 6px rgb(20 26 46 / 0.06);
+  --mk-shadow-doc: 0 40px 90px -40px rgb(62 76 140 / 0.3), 0 2px 6px rgb(20 26 46 / 0.05);
+  --mk-shadow-soft: 0 18px 40px -26px rgb(62 76 140 / 0.3);
+  --mk-blur: blur(18px) saturate(1.15);
+  --mk-font: "Geist Variable", var(--font-ui);
+  --mk-ui: var(--font-ui);
+  --mk-r: 12px;
+  --mk-r-lg: 18px;
+  --mk-brand-mark: #1e4636;
+}

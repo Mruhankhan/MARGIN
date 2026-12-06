@@ -1,6 +1,7 @@
 import Link from "next/link";
 import "@/styles/app.css";
 import "@/styles/site.css";
+import "@/styles/daylight.css";
 import { Wordmark } from "@/components/brand";
 
 /** Two-column frame shared by sign-in, onboarding and invitation pages. */
@@ -9,7 +10,7 @@ export function AuthFrame({ side, children }: { side: React.ReactNode; children:
     <div className="auth">
       <aside className="auth-side">
         <Link href="/" aria-label="Margin home" className="auth-home">
-          <Wordmark size={22} inverse />
+          <Wordmark size={22} />
         </Link>
         <div>{side}</div>
         <p className="auth-note">
