@@ -170,6 +170,7 @@
   --z-modal: 400;
   --z-toast: 500;
   --z-tooltip: 600;
+  --z-tour: 700;
 
   /* App chrome */
   --topbar-h: 56px;
@@ -185,6 +186,12 @@
   --field-placeholder: #8e95ab;
   --field-inset: inset 0 1px 2px rgb(20 26 46 / 0.04);
   --field-ring: 0 0 0 4px rgb(76 96 196 / 0.14), 0 1px 2px rgb(76 96 196 / 0.12);
+
+  /* Guided tour: a soft navy veil, a periwinkle ring and glow around the spotlight */
+  --tour-scrim: rgb(20 26 46 / 0.46);
+  --tour-ring: rgb(124 141 226 / 0.95);
+  --tour-glow: 0 0 0 5px rgb(124 141 226 / 0.22), 0 10px 40px rgb(76 96 196 / 0.35);
+  --tour-card-shadow: 0 1px 2px rgb(20 26 46 / 0.08), 0 18px 48px -8px rgb(20 26 46 / 0.32), 0 0 0 1px rgb(76 96 196 / 0.10);
   color-scheme: light;
 }
 
@@ -248,6 +255,10 @@ html[data-theme="dark"] {
   --field-placeholder: #7a8197;
   --field-inset: inset 0 1px 2px rgb(0 0 0 / 0.25);
   --field-ring: 0 0 0 4px rgb(127 147 234 / 0.22);
+  --tour-scrim: rgb(4 6 12 / 0.62);
+  --tour-ring: rgb(151 168 240 / 0.95);
+  --tour-glow: 0 0 0 5px rgb(127 147 234 / 0.25), 0 10px 40px rgb(127 147 234 / 0.28);
+  --tour-card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 48px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(127 147 234 / 0.16);
   color-scheme: dark;
 }
 

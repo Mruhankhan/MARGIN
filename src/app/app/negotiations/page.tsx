@@ -22,14 +22,14 @@ export default async function NegotiationsPage() {
         sub="Each negotiation runs inside a price corridor a person signed off: a target, a hard maximum, required terms and a round limit."
         actions={
           can(ctx, "negotiations.manage") ? (
-            <Link className="btn btn-primary" href="/app/negotiations/new">
+            <Link className="btn btn-primary" href="/app/negotiations/new" data-tour="new-negotiation">
               <Icon name="plus" size={14} />
               New negotiation
             </Link>
           ) : null
         }
       />
-      <Panel flush>
+      <Panel flush tour="negotiations-table">
         {rows.length === 0 ? (
           <Empty title="No negotiations" action={<Link className="btn" href="/app/negotiations/new">Start one</Link>}>
             Negotiations you start appear here with the supplier&apos;s latest offer against your target and maximum.

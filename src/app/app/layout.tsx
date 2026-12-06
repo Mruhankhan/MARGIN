@@ -1,5 +1,6 @@
 import "@/styles/app.css";
 import "@/styles/screens/workspace.css";
+import "@/styles/tour.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { membershipsFor, requireSession } from "@/server/auth/session";
@@ -13,6 +14,8 @@ import { Icon, initials } from "@/components/ui";
 import { Wordmark } from "@/components/brand";
 import { SideNav, ShellFrame, MenuButton, ThemeToggle, TopSearch, CommandPalette, type NavItem } from "@/components/client/shell";
 import { selectOrganizationAction } from "../account-actions";
+import { TourProvider, HelpMenu } from "@/components/client/tour";
+import { tutorialProgress } from "@/server/services/tutorials";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const contractIssues = await count("SELECT COUNT(*) c FROM contracts WHERE org_id = ? AND status IN ('in_review','pending_execution')");
   const unread = await unreadCount(ctx);
   const memberships = await membershipsFor(session.account.id);
+  const tutorials = await tutorialProgress(ctx);
   const setupDone = Boolean((await db().get<{ done: string | null }>("SELECT onboarding_completed_at AS done FROM organizations WHERE id = ?", [ctx.orgId]))?.done);
 
   const groups: { label: string; items: NavItem[] }[] = [
@@ -42,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { href: "/app", label: "Command Center", icon: "home" },
         { href: "/app/activity", label: "AI Activity", icon: "activity" },
         { href: "/app/notifications", label: "Notifications", icon: "bell", count: unread },
+        { href: "/app/learn", label: "Learn Margin", icon: "book" },
       ],
     },
     {
@@ -78,6 +83,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
 
   return (
+    <TourProvider initialProgress={tutorials}>
     <ShellFrame>
       <a href="#main" className="skip-link">
         Skip to content
@@ -96,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </span>
         </div>
         <SideNav groups={groups} />
-        <div className="side-foot">
+        <div className="side-foot" data-tour="you">
           <span className="avatar" data-kind="person" aria-hidden="true">
             {initials(ctx.name)}
           </span>
@@ -127,6 +133,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <Icon name="bell" />
               {unread ? <span className="ws-bell-dot" /> : null}
             </Link>
+            <HelpMenu />
             <ThemeToggle />
             <details className="user-menu">
               <summary className="btn btn-ghost btn-sm user-chip" aria-label="Account and organizations">
@@ -166,6 +173,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                     <Link className="btn btn-sm" href="/app/settings">
                       Settings
                     </Link>
+                    <Link className="btn btn-ghost btn-sm" href="/app/learn">
+                      Learn Margin
+                    </Link>
                     <form action="/auth/signout" method="post">
                       <button type="submit" className="btn btn-ghost btn-sm">
                         Sign out
@@ -182,5 +192,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
       </div>
     </ShellFrame>
+    </TourProvider>
   );
 }

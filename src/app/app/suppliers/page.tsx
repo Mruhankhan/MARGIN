@@ -20,14 +20,14 @@ export default async function SuppliersPage() {
         sub="Your supplier records, with a score built from facts you can trace and twelve months of spend."
         actions={
           can(ctx, "suppliers.manage") ? (
-            <Link href="/app/suppliers/new" className="btn btn-primary">
+            <Link href="/app/suppliers/new" className="btn btn-primary" data-tour="add-supplier">
               <Icon name="plus" size={14} />
               Add supplier
             </Link>
           ) : null
         }
       />
-      <Panel flush>
+      <Panel flush tour="suppliers-table">
         {rows.length === 0 ? (
           <Empty
             title="No suppliers yet"

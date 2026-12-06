@@ -68,6 +68,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           </Notice>
         </div>
       ) : null}
+      <div data-tour="approvals-list">
       <Tabs
         current={`/app/approvals?view=${view}`}
         items={[
@@ -75,6 +76,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
           { href: "/app/approvals?view=decided", label: "Decided" },
         ]}
       />
+      </div>
       {items.length === 0 ? (
         <Panel>
           <Empty title={view === "decided" ? "No decisions yet" : "Nothing waiting for approval"}>{view === "decided" ? "Approved and rejected items will be listed here." : "When Margin or a colleague needs sign-off, it appears here."}</Empty>

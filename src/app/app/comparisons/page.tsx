@@ -20,7 +20,7 @@ export default async function ComparisonsPage() {
   return (
     <>
       <PageHeader title="Proposal Comparison" sub="Every proposal normalized to landed cost for the full quantity, scored on the same weights, with missing information called out." />
-      <Panel flush>
+      <Panel flush tour="comparisons">
         {rows.length === 0 ? (
           <Empty title="No proposals to compare" action={<Link href="/app/sourcing" className="btn">Go to sourcing events</Link>}>
             Record supplier proposals on a sourcing event and they will be compared here.

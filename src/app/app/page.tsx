@@ -65,7 +65,7 @@ export default async function CommandCenterPage() {
 
       <div className="grid-main-aside">
         <div className="stack">
-          <Panel title="Needs a decision" note="Approvals and escalations waiting on a person" flush actions={<Link href="/app/approvals" className="btn btn-sm">Approval Center</Link>}>
+          <Panel title="Needs a decision" note="Approvals and escalations waiting on a person" flush tour="home-decisions" actions={<Link href="/app/approvals" className="btn btn-sm">Approval Center</Link>}>
             {approvals.length === 0 && escalated.length === 0 ? (
               <Empty title="Nothing is waiting on you">New approvals and escalations will appear here.</Empty>
             ) : (

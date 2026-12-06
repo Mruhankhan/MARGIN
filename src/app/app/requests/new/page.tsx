@@ -36,7 +36,7 @@ export default async function NewRequestPage() {
       <Panel flush>
         <ActionForm action={createRequestAction} className="gov-flush-form">
           <div className="gov-sections">
-            <fieldset className="gov-section">
+            <fieldset className="gov-section" data-tour="request-need">
               <legend className="gov-section-title">What do you need?</legend>
               <div className="form-grid gov-section-fields">
                 <label className="field span-2">
@@ -93,7 +93,7 @@ export default async function NewRequestPage() {
                 </label>
               </div>
             </fieldset>
-            <fieldset className="gov-section">
+            <fieldset className="gov-section" data-tour="request-requirements">
               <legend className="gov-section-title">Requirements</legend>
               <div className="form-grid gov-section-fields">
                 <label className="field">

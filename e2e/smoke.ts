@@ -101,6 +101,51 @@ async function main() {
     await page.getByRole("button", { name: "Create organization" }).click();
     await page.waitForURL(/\/app\/setup/);
     check(await page.getByText("Getting started").first().isVisible(), "organization created; getting-started page shown");
+
+    // First sign-in: the guided tour opens on its own and teaches with real pages.
+    const welcome = page.getByRole("dialog", { name: "Welcome to Margin" });
+    await welcome.waitFor({ timeout: 15000 });
+    check(true, "the first visit opens the Margin tour");
+    await shot(page, "03a-tour-welcome");
+    await welcome.getByRole("button", { name: "Start the tour" }).click();
+    const reqStep = page.getByRole("dialog", { name: "Every purchase starts as a request" });
+    await reqStep.waitFor({ timeout: 15000 });
+    await page.waitForURL(/\/app\/requests$/, { timeout: 15000 });
+    await page.locator(".tour[data-ready]").waitFor({ timeout: 15000 });
+    check(true, "the tour takes you to Purchase Requests and spotlights New request");
+    await page.waitForTimeout(600);
+    await shot(page, "03b-tour-spotlight");
+    await page.locator('[data-tour="new-request"]').click();
+    const formStep = page.getByRole("dialog", { name: "Describe the need in plain terms" });
+    await formStep.waitFor({ timeout: 15000 });
+    await page.waitForURL(/\/app\/requests\/new$/, { timeout: 15000 });
+    await page.locator(".tour[data-ready]").waitFor({ timeout: 15000 });
+    check(true, "clicking the spotlighted control moves the tour forward");
+    await formStep.getByRole("button", { name: "Back" }).click();
+    await reqStep.waitFor({ timeout: 15000 });
+    await page.waitForURL(/\/app\/requests$/, { timeout: 15000 });
+    await page.locator(".tour[data-ready]").waitFor({ timeout: 15000 });
+    check(true, "Back returns to the previous step");
+    await reqStep.getByRole("button", { name: "Next" }).click();
+    await formStep.waitFor({ timeout: 15000 });
+    await page.waitForURL(/\/app\/requests\/new$/, { timeout: 15000 });
+    await page.locator(".tour[data-ready]").waitFor({ timeout: 15000 });
+    await formStep.getByRole("button", { name: "Skip tutorial" }).click();
+    await formStep.waitFor({ state: "detached" });
+    await page.reload();
+    await page.waitForTimeout(2000);
+    check((await page.getByRole("dialog").count()) === 0, "a skipped tour doesn't reopen on the next visit");
+    await page.getByLabel("Help and tutorials").click();
+    await page.getByRole("button", { name: /Continue the tour/ }).click();
+    await formStep.waitFor({ timeout: 15000 });
+    await page.locator(".tour[data-ready]").waitFor({ timeout: 15000 });
+    check(true, "Help continues the tour where it stopped");
+    await page.keyboard.press("Escape");
+    await formStep.waitFor({ state: "detached" });
+    await page.goto(`${BASE}/app/learn`);
+    check(await page.getByText(/Stopped at step \d+ of \d+/).first().isVisible(), "Learn Margin shows saved progress");
+    await shot(page, "03c-learn");
+    await page.goto(`${BASE}/app/setup`);
     await shot(page, "03-setup");
 
     // A supplier with a contact.
@@ -169,6 +214,11 @@ async function main() {
     await p2.getByRole("link", { name: "Accept with Google" }).click();
     await p2.waitForURL(/\/app(\/|$|\?)/);
     check(true, "invited person joined and reached the app");
+    const welcome2 = p2.getByRole("dialog", { name: "Welcome to Margin" });
+    await welcome2.waitFor({ timeout: 15000 });
+    await welcome2.getByRole("button", { name: "Not now" }).click();
+    await welcome2.waitFor({ state: "detached" });
+    check(true, "an invited member gets the tour too and can put it off");
     await p2.goto(`${BASE}/app/approvals`);
     await shot(p2, "08-approvals");
     await p2.getByRole("button", { name: "Approve" }).first().click();

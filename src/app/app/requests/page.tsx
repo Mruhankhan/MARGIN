@@ -58,7 +58,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         sub="What your teams need to buy, and how far each request has moved toward an approved supplier."
         actions={
           canCreate ? (
-            <Link href="/app/requests/new" className="btn btn-primary">
+            <Link href="/app/requests/new" className="btn btn-primary" data-tour="new-request">
               <Icon name="plus" size={14} />
               New request
             </Link>
@@ -73,7 +73,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           <Metric label="Needed within 30 days" value={dueSoon.length} foot={late ? `${late} past the needed-by date` : "None late"} />
         </Metrics>
       ) : null}
-      <Panel flush>
+      <Panel flush tour="requests-table">
         {rows.length === 0 ? (
           <Empty title="No purchase requests yet" action={canCreate ? <Link href="/app/requests/new" className="btn btn-primary">Create the first request</Link> : undefined}>
             A request describes what you need. Margin turns it into an RFQ, a comparison and, if you want, a negotiation.

@@ -25,6 +25,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         title="AI Activity"
         sub="Every command, the agents that worked on it, what they produced, and the full audit trail of who did what under which authority. The trail is append-only."
       />
+      <div data-tour="activity">
       <Tabs
         current={`/app/activity?view=${view}`}
         items={[
@@ -33,6 +34,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           { href: "/app/activity?view=agents", label: "Agents" },
         ]}
       />
+      </div>
 
       {view === "agents" ? (
         <Panel title="Specialized agents" note="Each agent has a narrow job and a ceiling on its authority. The policy setting can lower that ceiling, never raise it." flush>

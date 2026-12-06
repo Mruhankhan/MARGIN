@@ -86,6 +86,14 @@ scripts/                   migrate.ts, reset-db.ts
 
 `integrations/llm/index.ts` uses Claude only when `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) and `MARGIN_MODEL` are set and `MARGIN_LLM` isn't `off`. Otherwise the deterministic provider answers. Claude handles command intent, quote extraction and message drafting; output is validated with zod and numbers are re-checked by domain code. No model reasoning is stored or shown.
 
+## Guided tour and help
+
+- Tutorials are defined once in `src/shared/tutorials.ts`: the full tour (six parts) and one guide each for Requests, Suppliers, Negotiations, Contracts and Approvals. Each step names a page (`route`) and an element (`target`, matched against a `data-tour` attribute on that page).
+- `src/components/client/tour.tsx` runs them: it navigates to the step's page, scrolls the element into view, follows it as the page moves, and places the card beside it (a bottom or top sheet on phones). Steps with `clickToAdvance` wait for a real click on the spotlighted link. Optional steps are skipped when their element isn't on screen; others fall back to a centred card.
+- The tour only navigates and explains. Never add a step that submits a form, sends a message, approves or signs. Examples inside a step are labelled and never written to the database.
+- Progress is stored per membership in `tutorial_progress` (migration `0002_tutorials`) through `saveTutorialAction`. The tour opens on a member's first visit; finishing or skipping it is remembered. Help in the top bar and the Learn Margin page (`/app/learn`) restart, continue or replay any tutorial.
+- To add a step, add a `data-tour` attribute to the element and a step to the chapter. `tests/tutorials.test.ts` checks the definitions; `e2e/smoke.ts` walks the first-login tour.
+
 ## Testing
 
 | Suite | What it covers |

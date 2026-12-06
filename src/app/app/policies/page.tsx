@@ -139,7 +139,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
           <fieldset disabled={disabled} className="gov-fieldset-reset">
             <Panel flush>
               <div className="gov-sections">
-                <section className="gov-section" aria-labelledby="gov-limits">
+                <section className="gov-section" aria-labelledby="gov-limits" data-tour="policy-limits">
                   <div className="gov-section-head">
                     <h2 className="gov-section-title" id="gov-limits">
                       Financial limits

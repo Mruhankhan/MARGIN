@@ -23,7 +23,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
         sub="Clauses read and classified against your policy, with renewal and notice deadlines tracked so nothing renews by accident."
         actions={
           can(ctx, "contracts.manage") ? (
-            <Link className="btn btn-primary" href="/app/contracts/upload">
+            <Link className="btn btn-primary" href="/app/contracts/upload" data-tour="upload-contract">
               <Icon name="upload" size={14} />
               Upload contract
             </Link>
@@ -39,7 +39,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
         ]}
       />
       <div className="grid-main-aside">
-        <Panel flush>
+        <Panel flush tour="contracts-table">
           {rows.length === 0 ? (
             <Empty title={days ? `No contracts end within ${days} days` : "No contracts yet"} action={can(ctx, "contracts.manage") ? <Link className="btn" href="/app/contracts/upload">Upload a contract</Link> : undefined} />
           ) : (

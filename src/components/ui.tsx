@@ -6,7 +6,7 @@ type IconName =
   | "home" | "activity" | "bell" | "inbox" | "search" | "building" | "layers" | "scale" | "handshake" | "file" | "gauge"
   | "spark" | "globe" | "check" | "shield" | "plug" | "chart" | "settings" | "plus" | "alert" | "info" | "lock" | "x"
   | "menu" | "chevron" | "arrow" | "sun" | "moon" | "command" | "stop" | "user" | "upload" | "sort"
-  | "logout" | "up" | "down" | "calendar";
+  | "logout" | "up" | "down" | "calendar" | "help" | "book" | "play" | "rotate";
 
 const PATHS: Record<IconName, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />,
@@ -46,6 +46,10 @@ const PATHS: Record<IconName, ReactNode> = {
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,
   calendar: <path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5" />,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17.2v.1" /></>,
+  book: <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20M8 7h8" />,
+  play: <path d="M8 5.5v13l10-6.5z" />,
+  rotate: <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" />,
 };
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
@@ -94,9 +98,9 @@ export function PageHeader({ title, sub, crumbs, actions }: { title: ReactNode; 
   );
 }
 
-export function Panel({ title, note, actions, children, flush, id, className }: { title?: ReactNode; note?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; id?: string; className?: string }) {
+export function Panel({ title, note, actions, children, flush, id, className, tour }: { title?: ReactNode; note?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean; id?: string; className?: string; tour?: string }) {
   return (
-    <section className={`panel ${className ?? ""}`} id={id} aria-label={typeof title === "string" ? title : undefined}>
+    <section className={`panel ${className ?? ""}`} id={id} data-tour={tour} aria-label={typeof title === "string" ? title : undefined}>
       {title || actions ? (
         <div className="panel-head">
           <div>
