@@ -6,6 +6,7 @@ import { listSuppliers } from "@/server/services/suppliers";
 import { PageHeader, Panel, Notice } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/client/action-form";
 import { uploadContractAction } from "../../actions/other";
+import { DateInput } from "@/components/client/date-input";
 
 export const metadata = { title: "Upload contract" };
 
@@ -51,12 +52,12 @@ export default async function UploadContractPage() {
             </label>
             <label className="field">
               <span className="field-label">Start date</span>
-              <input className="input" type="date" name="startDate" />
+              <DateInput className="input" name="startDate" />
               <span className="field-hint">Leave blank to use the date found in the document.</span>
             </label>
             <label className="field">
               <span className="field-label">End date</span>
-              <input className="input" type="date" name="endDate" />
+              <DateInput className="input" name="endDate" />
             </label>
             <label className="field">
               <span className="field-label">Contract value (USD)</span>

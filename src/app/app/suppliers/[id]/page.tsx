@@ -30,6 +30,7 @@ import {
 import { dismissInboundAction } from "../../actions/negotiations";
 import { recordDeliveryAction, requestPurchaseOrderAction } from "../../actions/procurement";
 import { fmtDateTime } from "@/shared/dates";
+import { DateInput } from "@/components/client/date-input";
 
 export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const ctx = await requireCtx();
@@ -356,7 +357,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                                     <input type="hidden" name="poId" value={o.id} />
                                     <label className="field">
                                       <span className="field-label">Received on</span>
-                                      <input className="input" type="date" name="deliveredDate" required max={new Date().toISOString().slice(0, 10)} />
+                                      <DateInput className="input" name="deliveredDate" required max={new Date().toISOString().slice(0, 10)} />
                                     </label>
                                     <label className="field">
                                       <span className="field-label">Quantity received</span>
@@ -407,7 +408,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                           </label>
                           <label className="field">
                             <span className="field-label">Promised delivery date</span>
-                            <input className="input" type="date" name="promisedDate" />
+                            <DateInput className="input" name="promisedDate" />
                           </label>
                         </div>
                         <p className="xs muted">Every purchase order is approved by someone whose limit covers the total, and never by the person who raised it.</p>

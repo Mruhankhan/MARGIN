@@ -8,6 +8,7 @@ import { getPolicy } from "@/server/services/policies";
 import { PageHeader, Panel, Notice } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/client/action-form";
 import { createRequestAction } from "../../actions/procurement";
+import { DateInput } from "@/components/client/date-input";
 
 export const metadata = { title: "New purchase request" };
 
@@ -97,7 +98,7 @@ export default async function NewRequestPage() {
               <div className="form-grid gov-section-fields">
                 <label className="field">
                   <span className="field-label">Needed by</span>
-                  <input className="input" name="neededBy" type="date" />
+                  <DateInput className="input" name="neededBy" />
                 </label>
                 <label className="field">
                   <span className="field-label">Delivery location</span>

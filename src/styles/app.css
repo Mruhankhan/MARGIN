@@ -974,6 +974,10 @@ a.metric:hover {
   resize: vertical;
   line-height: 1.55;
 }
+/* An empty date field shows "mm/dd/yyyy" in the placeholder colour until you type in it. */
+.input[type="date"][data-empty="true"]:not(:focus) {
+  color: var(--field-placeholder);
+}
 .input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.5;
   cursor: pointer;
