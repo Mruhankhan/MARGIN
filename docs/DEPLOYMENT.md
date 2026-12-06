@@ -102,6 +102,10 @@ Set `CRON_SECRET` (for example `openssl rand -hex 32`). Vercel sends it to the c
 
 Uploads are limited to 4 MB per file because Vercel functions accept request bodies up to 4.5 MB.
 
+### Shipping a change to production
+
+Vercel builds production from `main`. If the same commit is pushed to `main` and to another branch within a few seconds, Vercel can build it only once, as a preview, and production keeps the older version. Push `main` on its own, wait for the Vercel check on the commit to pass, and push other branches afterwards. To confirm what is live, compare the commit on the production deployment in Vercel's **Deployments** list with `git rev-parse origin/main`. If production is behind, open the newest `main` deployment there and choose **Promote to Production**.
+
 ## 7. Health check and monitoring
 
 - `GET /api/health` returns 200 when the database answers and every migration is applied, and 503 otherwise (`migrations_pending` or `unreachable`). It reveals no configuration. Point an uptime monitor at it (Vercel's checks, Better Stack, UptimeRobot or similar) and alert on two consecutive failures.
