@@ -26,8 +26,8 @@ function niceMax(v: number) {
 function Frame({ children, table, title }: { children: ReactNode; table: ReactNode; title: string }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <figure style={{ margin: 0, position: "relative" }}>
-      <div className="row-between" style={{ marginBottom: 6 }}>
+    <figure className="chart-frame">
+      <div className="row-between chart-frame-tools">
         <figcaption className="sr-only">{title}</figcaption>
         <span />
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsTable((t) => !t)} aria-pressed={asTable}>
@@ -232,7 +232,7 @@ export function PriceCorridor({ points, target, max, baseline, title = "Price co
 
 /** Compact trend line without axes; the value next to it carries the number. */
 export function Sparkline({ values, width = 96, height = 26, label, min, max }: { values: number[]; width?: number; height?: number; label: string; min?: number; max?: number }) {
-  if (values.length < 2) return <span className="muted xs">—</span>;
+  if (values.length < 2) return <span className="muted xs">Not enough data</span>;
   const lo = min ?? Math.min(...values);
   const hi = max ?? Math.max(...values);
   const span = hi - lo || 1;

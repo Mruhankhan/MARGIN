@@ -1,3 +1,4 @@
+import "@/styles/screens/intel.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listOpportunities } from "@/server/services/intelligence";
@@ -30,12 +31,6 @@ export default async function OpportunitiesPage() {
           </ActionForm>
         }
       />
-      <Metrics cols={4}>
-        <Metric label="Open opportunities" value={open.length} />
-        <Metric label="Estimated annual savings" value={usd(est)} foot="Estimates, not yet realized" />
-        <Metric label="Realized savings" value={usd(realized)} foot="Verified by an approver" />
-        <Metric label="High confidence" value={open.filter((o) => o.confidence === "high").length} />
-      </Metrics>
       <Panel flush>
         {rows.length === 0 ? (
           <Empty title="No opportunities found">Run the analysis once you have purchase orders and quotations in Margin.</Empty>
@@ -80,6 +75,16 @@ export default async function OpportunitiesPage() {
           />
         )}
       </Panel>
+      {rows.length ? (
+        <div className="int-after">
+          <Metrics cols={4}>
+            <Metric label="Open opportunities" value={open.length} />
+            <Metric label="Estimated annual savings" value={usd(est)} foot="Estimates, not yet realized" />
+            <Metric label="Realized savings" value={usd(realized)} foot="Verified by an approver" />
+            <Metric label="High confidence" value={open.filter((o) => o.confidence === "high").length} />
+          </Metrics>
+        </div>
+      ) : null}
     </>
   );
 }

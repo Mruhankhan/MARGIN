@@ -1,3 +1,4 @@
+import "@/styles/screens/sourcing.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { can } from "@/server/services/context";
@@ -44,7 +45,7 @@ export default async function NewNegotiationPage({ searchParams }: { searchParam
         crumbs={crumbs}
         sub="You set the limits. Margin never chooses its own target or maximum, and it cannot exceed what you enter here."
       />
-      <Panel>
+      <Panel className="src-form">
         <ActionForm action={createNegotiationAction}>
           <fieldset className="fieldset">
             <legend>Who and what</legend>
@@ -147,7 +148,7 @@ export default async function NewNegotiationPage({ searchParams }: { searchParam
               </label>
               <div className="field span-2">
                 <span className="field-label">Concessions Margin may offer</span>
-                <div className="row wrap" style={{ gap: 16 }}>
+                <div className="src-concessions">
                   {CONCESSIONS.map((c) => (
                     <label key={c} className="checkline">
                       <input type="checkbox" name="concessions" value={c} />

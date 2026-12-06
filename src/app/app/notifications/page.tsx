@@ -1,3 +1,4 @@
+import "@/styles/screens/workspace.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listNotifications } from "@/server/services/notifications";
@@ -39,33 +40,29 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         {items.length === 0 ? (
           <Empty title={filter === "unread" ? "You're up to date" : "No notifications"}>Escalations and approvals will appear here as they happen.</Empty>
         ) : (
-          <ul className="list-plain list-rows">
+          <ul className="list-plain list-rows ws-notes">
             {items.map((n) => (
-              <li key={n.id} style={{ opacity: n.read_at ? 0.72 : 1 }}>
-                <div className="row-between" style={{ alignItems: "flex-start" }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="row wrap">
-                      <Badge tone={n.severity === "critical" ? "bad" : n.severity === "warning" ? "warn" : "info"}>{n.severity === "critical" ? "Critical" : n.severity === "warning" ? "Warning" : "Info"}</Badge>
-                      {n.link ? (
-                        <Link href={n.link} className="strong link-quiet">
-                          {n.title}
-                        </Link>
-                      ) : (
-                        <span className="strong">{n.title}</span>
-                      )}
-                    </div>
-                    {n.body ? <p className="small ink2 mt-1">{n.body}</p> : null}
-                    <div className="xs muted mt-1">{relative(n.created_at)}</div>
-                  </div>
-                  {!n.read_at ? (
-                    <ActionForm action={markReadAction} inline showMessage={false}>
-                      <input type="hidden" name="id" value={n.id} />
-                      <Submit variant="ghost" size="sm">
-                        Mark read
-                      </Submit>
-                    </ActionForm>
-                  ) : null}
+              <li key={n.id} className={n.read_at ? "ws-note-read" : undefined}>
+                <Badge tone={n.severity === "critical" ? "bad" : n.severity === "warning" ? "warn" : "info"}>{n.severity === "critical" ? "Critical" : n.severity === "warning" ? "Warning" : "Info"}</Badge>
+                <div className="ws-note-body">
+                  {n.link ? (
+                    <Link href={n.link} className="strong link-quiet ws-note-title">
+                      {n.title}
+                    </Link>
+                  ) : (
+                    <span className="strong ws-note-title">{n.title}</span>
+                  )}
+                  {n.body ? <p className="small ink2 mt-1">{n.body}</p> : null}
+                  <div className="xs muted mt-1">{relative(n.created_at)}</div>
                 </div>
+                {!n.read_at ? (
+                  <ActionForm action={markReadAction} inline showMessage={false}>
+                    <input type="hidden" name="id" value={n.id} />
+                    <Submit variant="ghost" size="sm">
+                      Mark read
+                    </Submit>
+                  </ActionForm>
+                ) : null}
               </li>
             ))}
           </ul>

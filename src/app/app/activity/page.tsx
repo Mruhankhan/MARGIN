@@ -1,3 +1,4 @@
+import "@/styles/screens/workspace.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listAgentRuns } from "@/server/services/intelligence";
@@ -110,38 +111,42 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           <Empty title="No AI commands yet">Press Ask Margin in the top bar and describe what you need, for example &ldquo;Find three suppliers for aluminum enclosures&rdquo;.</Empty>
         </Panel>
       ) : (
-        <div className="stack">
-          {runs.map((r) => (
-            <Panel
-              key={r.id}
-              title={<>&ldquo;{r.command}&rdquo;</>}
-              note={`${r.started_by_name ?? "Scheduled"}, ${relative(r.created_at)}. Language understanding: ${r.provider === "anthropic" ? "Claude" : "deterministic rules"}.`}
-              actions={
-                <>
-                  <StatusBadge status={r.status} />
-                  {r.result_link ? (
-                    <Link className="btn btn-sm" href={r.result_link}>
-                      Open result
-                    </Link>
-                  ) : null}
-                </>
-              }
-            >
-              <ol className="steps">
-                {r.tasks.map((t) => (
-                  <li key={t.position} data-status={t.status}>
-                    <div>
-                      <div className="strong">{t.title}</div>
-                      <div className="small ink2">{t.output}</div>
-                      <div className="xs muted">{AGENTS[t.agent as keyof typeof AGENTS]?.name ?? t.agent}</div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-3 small">{r.summary}</p>
-            </Panel>
-          ))}
-        </div>
+        <Panel flush>
+          <ul className="list-plain list-rows ws-runs">
+            {runs.map((r) => (
+              <li key={r.id}>
+                <div className="row-between ws-run-head">
+                  <div className="ws-queue-text">
+                    <h2 className="ws-run-command">&ldquo;{r.command}&rdquo;</h2>
+                    <div className="ws-run-meta">{`${r.started_by_name ?? "Scheduled"}, ${relative(r.created_at)}. Language understanding: ${r.provider === "anthropic" ? "Claude" : "deterministic rules"}.`}</div>
+                  </div>
+                  <div className="row wrap ws-run-actions">
+                    <StatusBadge status={r.status} />
+                    {r.result_link ? (
+                      <Link className="btn btn-sm" href={r.result_link}>
+                        Open result
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="ws-run-body">
+                  <ol className="steps">
+                    {r.tasks.map((t) => (
+                      <li key={t.position} data-status={t.status}>
+                        <div>
+                          <div className="strong">{t.title}</div>
+                          <div className="small ink2">{t.output}</div>
+                          <div className="xs muted">{AGENTS[t.agent as keyof typeof AGENTS]?.name ?? t.agent}</div>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="mt-3 small">{r.summary}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       )}
     </>
   );

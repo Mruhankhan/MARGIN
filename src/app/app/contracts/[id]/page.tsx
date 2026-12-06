@@ -1,3 +1,4 @@
+import "@/styles/screens/intel.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getContract } from "@/server/services/contracts";
@@ -31,7 +32,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
         title={c.title}
         crumbs={[{ href: "/app/contracts", label: "Contract Intelligence" }]}
         sub={
-          <span className="row wrap" style={{ gap: 8 }}>
+          <span className="row wrap">
             <span>
               {c.reference}
               {c.supplier_name ? `, ${c.supplier_name}` : ""}
@@ -67,7 +68,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
       ) : null}
 
       <div className="grid-main-aside">
-        <div style={{ minWidth: 0 }}>
+        <div className="int-col">
           <Tabs
             current={`${base}?view=${view}`}
             items={[
@@ -77,7 +78,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
             ]}
           />
           {view === "text" ? (
-            <div className="pre" style={{ maxHeight: "none" }}>
+            <div className="pre int-full-text">
               {c.body}
             </div>
           ) : (
@@ -93,7 +94,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
                     </div>
                     <div className="clause-orig">{cl.original_text}</div>
                     <div>
-                      <div className="row wrap" style={{ gap: 6 }}>
+                      <div className="row wrap">
                         {cl.severity !== "info" ? <Badge tone={cl.severity === "high" ? "bad" : cl.severity === "medium" ? "warn" : "neutral"}>{cl.severity === "high" ? "High risk" : cl.severity === "medium" ? "Medium risk" : "Low risk"}</Badge> : null}
                         {cl.policy_violation ? <Badge tone="bad">Violates policy</Badge> : null}
                         <StatusBadge status={cl.review_status} />
@@ -136,13 +137,13 @@ export default async function ContractPage({ params, searchParams }: { params: P
             <Dl
               items={[
                 ["Parties", d.parties.length ? d.parties.join("; ") : "Not found"],
-                ["Starts", fmtDate(c.start_date)],
+                ["Starts", c.start_date ? fmtDate(c.start_date) : "Not found"],
                 ["Ends", c.end_date ? `${fmtDate(c.end_date)}${left != null && left >= 0 ? `, in ${left} days` : ""}` : "Not found"],
                 ["Renewal", c.auto_renewal == null ? "Not stated" : c.auto_renewal ? "Renews automatically" : "No automatic renewal"],
                 ["Notice period", c.renewal_notice_days ? `${c.renewal_notice_days} days` : "Not stated"],
-                ["Notice deadline", d.noticeDeadline ? <strong key="nd" style={{ color: "var(--copper)" }}>{fmtDate(d.noticeDeadline)}</strong> : "—"],
+                ["Notice deadline", d.noticeDeadline ? <strong key="nd" className="int-notice-date">{fmtDate(d.noticeDeadline)}</strong> : "None"],
                 ["Payment terms", c.payment_terms ?? "Not found"],
-                ["Value", usd(c.value)],
+                ["Value", c.value == null ? "Not stated" : usd(c.value)],
                 [
                   "Source file",
                   c.document_id ? (
@@ -158,7 +159,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
           </Panel>
           {d.missing.length ? (
             <Panel title="Not found in the document">
-              <ul className="small ink2" style={{ margin: 0, paddingLeft: 18 }}>
+              <ul className="int-missing">
                 {d.missing.map((m) => (
                   <li key={m}>{m}</li>
                 ))}
@@ -167,16 +168,16 @@ export default async function ContractPage({ params, searchParams }: { params: P
           ) : null}
           <Panel title="Milestones" flush>
             {d.milestones.length ? (
-              <ul className="list-plain list-rows">
+              <ul className="list-plain list-rows int-dated">
                 {d.milestones.map((m) => (
-                  <li key={m.id} className="row-between">
-                    <span className="small">{m.title}</span>
-                    <span className="small tnum">{fmtDate(m.due_date)}</span>
+                  <li key={m.id}>
+                    <span className="int-date">{fmtDate(m.due_date)}</span>
+                    <span className="int-dated-title">{m.title}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <Empty title="No milestones" />
+              <Empty title="No milestones">The end date and notice deadline are added here when the document states them.</Empty>
             )}
           </Panel>
           <Panel title="Approvals" flush>
@@ -195,7 +196,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
               <Empty title="No approvals yet" />
             )}
           </Panel>
-          <p className="xs muted">E-signature is not connected. After execution is authorized, sign outside Margin and record the signed copy.</p>
+          <p className="int-aside-note">E-signature is not connected. After execution is authorized, sign outside Margin and record the signed copy.</p>
         </div>
       </div>
     </>

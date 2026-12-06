@@ -1,0 +1,222 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full · group: suppliers */
+
+/* Shared inside the group */
+.sup-pad {
+  padding: var(--s4);
+}
+.sup-panel-foot {
+  padding: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.sup-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.sup-form-stack {
+  display: grid;
+  gap: var(--s3);
+}
+.sup-nowrap {
+  white-space: nowrap;
+}
+
+/* Suppliers list */
+.sup-list-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+/* Add supplier */
+.sup-new-lookup {
+  margin-bottom: var(--s4);
+}
+.sup-lookup {
+  display: flex;
+  gap: var(--s2);
+}
+.sup-lookup .input {
+  flex: 1;
+  min-width: 0;
+}
+.sup-lookup-results {
+  margin-top: var(--s3);
+}
+.sup-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+.sup-result-main {
+  min-width: 0;
+}
+.sup-desc {
+  min-height: var(--s16);
+}
+.sup-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+
+/* Supplier record */
+.sup-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.sup-hold {
+  margin-bottom: var(--s4);
+}
+.sup-hold-form {
+  margin-top: var(--s3);
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+}
+.sup-notice-gap {
+  margin-bottom: var(--s4);
+}
+.sup-mail-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.sup-mail-body {
+  margin-top: var(--s2);
+  white-space: pre-wrap;
+  max-height: calc(var(--s16) * 3);
+  overflow: auto;
+  font-size: var(--t-sm);
+  color: var(--ink);
+}
+.sup-mail-actions {
+  margin-top: var(--s2);
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.sup-factor {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: calc(var(--s16) * 2);
+}
+.sup-factor-num {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+.sup-factor .meter {
+  flex: 1;
+}
+.sup-score {
+  font-family: var(--font-display);
+  font-size: var(--t-2xl);
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.sup-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}
+.sup-doc {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.sup-doc-main {
+  min-width: 0;
+}
+.sup-doc-meta {
+  display: block;
+}
+
+/* Discovery */
+.sup-disc-grid {
+  display: grid;
+  grid-template-columns: calc(var(--s16) * 4) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+.sup-disc-main > * + * {
+  margin-top: var(--s4);
+}
+.sup-filters {
+  display: grid;
+  gap: var(--s3);
+}
+.sup-filter-actions {
+  display: flex;
+  gap: var(--s2);
+}
+.sup-compare-col {
+  width: var(--s10);
+}
+.sup-check {
+  accent-color: var(--forest);
+  margin-top: var(--s1);
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+.sup-check:hover {
+  opacity: 0.85;
+}
+.sup-check:active {
+  transform: translateY(1px);
+}
+.sup-check:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.sup-check:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sup-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+}
+.sup-result-desc {
+  margin-top: var(--s1);
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.sup-chips {
+  margin-top: var(--s2);
+}
+.sup-auto {
+  width: auto;
+}
+@media (max-width: 1100px) {
+  .sup-disc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Performance */
+.sup-slip {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+.sup-slip-main {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sup-check {
+    transition: none;
+  }
+}

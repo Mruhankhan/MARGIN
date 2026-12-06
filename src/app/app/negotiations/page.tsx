@@ -1,3 +1,4 @@
+import "@/styles/screens/sourcing.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listNegotiations } from "@/server/services/negotiations";
@@ -30,7 +31,9 @@ export default async function NegotiationsPage() {
       />
       <Panel flush>
         {rows.length === 0 ? (
-          <Empty title="No negotiations" action={<Link className="btn btn-primary" href="/app/negotiations/new">Start one</Link>} />
+          <Empty title="No negotiations" action={<Link className="btn" href="/app/negotiations/new">Start one</Link>}>
+            Negotiations you start appear here with the supplier&apos;s latest offer against your target and maximum.
+          </Empty>
         ) : (
           <DataTable
             searchPlaceholder="Search supplier or objective"
@@ -69,7 +72,7 @@ export default async function NegotiationsPage() {
                 mode: <Badge tone={n.mode === "delegated" ? "copper" : "neutral"} dot={false}>{MODE_LABEL[n.mode]}</Badge>,
                 offer: (
                   <span className={n.supplier_price != null && n.supplier_price > n.max_price ? "neg" : ""}>
-                    {usd(n.supplier_price, { cents: true })}
+                    {n.supplier_price != null ? usd(n.supplier_price, { cents: true }) : <span className="src-none">No offer yet</span>}
                   </span>
                 ),
                 corridor: (
@@ -77,7 +80,7 @@ export default async function NegotiationsPage() {
                     {usd(n.target_price, { cents: true })} to {usd(n.max_price, { cents: true })}
                   </span>
                 ),
-                savings: n.potentialSavings != null ? usd(n.potentialSavings) : "—",
+                savings: n.potentialSavings != null ? usd(n.potentialSavings) : <span className="src-none">Not available</span>,
                 updated: relative(n.updated_at),
               },
             }))}

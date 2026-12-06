@@ -1,3 +1,4 @@
+import "@/styles/screens/intel.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { INTEGRATIONS } from "@/server/integrations/registry";
@@ -78,16 +79,16 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <ul className="list-plain list-rows">
               {mailboxes.map((m) => (
                 <li key={m.id}>
-                  <div className="row-between" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-                    <div style={{ minWidth: 0 }}>
+                  <div className="int-mailbox">
+                    <div className="int-col">
                       <div className="strong">{m.email_address}</div>
                       <div className="small ink2">
                         {m.provider === "gmail" ? "Gmail" : "Outlook"}, connected by {m.connected_by}
                         {m.last_sync_at ? `. Last checked ${fmtDateTime(m.last_sync_at)}` : ""}
                       </div>
-                      {m.last_error ? <div className="xs mt-1" style={{ color: "var(--bad)" }}>Last error: {m.last_error}</div> : null}
+                      {m.last_error ? <div className="xs mt-1 int-error">Last error: {m.last_error}</div> : null}
                     </div>
-                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <div className="int-mailbox-actions">
                       {m.is_default ? <Badge tone="brand">Default sender</Badge> : null}
                       <Badge tone={m.status === "connected" ? "good" : "bad"}>{m.status === "connected" ? "Connected" : "Needs reconnecting"}</Badge>
                       {manage && m.status === "connected" && !m.is_default ? (
@@ -116,7 +117,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             </Empty>
           )}
           {manage ? (
-            <div className="row mt-4" style={{ gap: 8, flexWrap: "wrap" }}>
+            <div className="int-connect">
               {conf.gmail ? <Link className="btn" href="/app/integrations/mail/connect/gmail" prefetch={false}>Connect Gmail</Link> : <span className="small muted">Gmail isn&apos;t set up on the server.</span>}
               {conf.outlook ? <Link className="btn" href="/app/integrations/mail/connect/outlook" prefetch={false}>Connect Outlook</Link> : <span className="small muted">Outlook isn&apos;t set up on the server.</span>}
             </div>
@@ -133,25 +134,35 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
 
         {groups.map((g) => (
           <Panel key={g} title={CATEGORY[g] ?? g} flush>
-            <ul className="list-plain list-rows">
-              {others
-                .filter((i) => i.category === g)
-                .map((i) => {
-                  const s = status(i.provider, i.implemented);
-                  return (
-                    <li key={i.provider}>
-                      <div className="row-between" style={{ alignItems: "flex-start" }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div className="strong">{i.name}</div>
-                          <div className="small ink2">{i.description}</div>
-                          <div className="xs muted mt-1">{i.setup}</div>
-                        </div>
-                        <Badge tone={s.tone}>{s.label}</Badge>
-                      </div>
-                    </li>
-                  );
-                })}
-            </ul>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Integration</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {others
+                    .filter((i) => i.category === g)
+                    .map((i) => {
+                      const s = status(i.provider, i.implemented);
+                      return (
+                        <tr key={i.provider}>
+                          <td>
+                            <div className="cell-main">{i.name}</div>
+                            <div className="small ink2">{i.description}</div>
+                            <div className="xs muted mt-1">{i.setup}</div>
+                          </td>
+                          <td className="int-status-cell">
+                            <Badge tone={s.tone}>{s.label}</Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
           </Panel>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import "@/styles/screens/sourcing.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getEvent, compareEvent } from "@/server/services/procurement";
@@ -34,11 +35,6 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
         ]}
         sub={`${rows.length} proposals for ${num(cmp.quantity)} ${r.unit}. Landed cost includes unit price, shipping, taxes and fees for the full quantity.`}
       />
-      <div className="mb-4">
-        <Notice tone="info" title="Summary from the Proposal Analysis Agent">
-          {cmp.summary}
-        </Notice>
-      </div>
       {pendingAward ? (
         <div className="mb-4">
           <Notice tone="warn" title="Award waiting for approval">
@@ -46,22 +42,29 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
           </Notice>
         </div>
       ) : null}
+      <div className="mb-4">
+        <Notice tone="info" title="Summary from the Proposal Analysis Agent">
+          {cmp.summary}
+        </Notice>
+      </div>
 
       {rows.length === 0 ? (
         <Panel>
-          <Empty title="No proposals recorded" />
+          <Empty title="No proposals recorded" action={<Link className="btn" href={`/app/sourcing/${e.id}`}>Open the sourcing event</Link>}>
+            Record supplier proposals on the sourcing event and they will be compared here.
+          </Empty>
         </Panel>
       ) : (
         <>
           <Panel title="Side by side" note={`Scoring weights: ${weightText}. Missing values lower the score; they are never filled in.`} flush>
             <div className="table-wrap">
-              <table className="table">
+              <table className="table src-compare">
                 <thead>
                   <tr>
                     <th />
                     {rows.map((q) => (
                       <th key={q.id}>
-                        <div className="row wrap" style={{ gap: 6 }}>
+                        <div className="src-compare-head">
                           <Link className="link-quiet" href={`/app/suppliers/${q.supplierId}`}>
                             {q.supplierName}
                           </Link>
@@ -72,8 +75,8 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td className="ink2">Landed cost</td>
+                  <tr className="src-compare-total">
+                    <td>Landed cost</td>
                     {rows.map((q) => (
                       <td key={q.id} className="tnum strong">
                         {q.landedCost != null ? usd(q.landedCost) : <span className="muted">Incomplete</span>}
@@ -81,23 +84,23 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Per unit, landed</td>
+                    <td>Per unit, landed</td>
                     {rows.map((q) => (
                       <td key={q.id} className="tnum">
-                        {usd(q.landedUnitCost, { cents: true })}
+                        {q.landedUnitCost != null ? usd(q.landedUnitCost, { cents: true }) : <span className="muted">Incomplete</span>}
                       </td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Quoted unit price</td>
+                    <td>Quoted unit price</td>
                     {rows.map((q) => (
                       <td key={q.id} className="tnum">
-                        {usd(q.unitPrice, { cents: true })}
+                        {q.unitPrice != null ? usd(q.unitPrice, { cents: true }) : <span className="muted">Missing</span>}
                       </td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Shipping</td>
+                    <td>Shipping</td>
                     {rows.map((q) => (
                       <td key={q.id} className="tnum">
                         {q.shipping != null ? usd(q.shipping) : <span className="muted">Missing</span>}
@@ -105,31 +108,31 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Delivery</td>
+                    <td>Delivery</td>
                     {rows.map((q) => (
                       <td key={q.id}>{q.deliveryDays != null ? `${q.deliveryDays} days` : <span className="muted">Missing</span>}</td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Payment terms</td>
+                    <td>Payment terms</td>
                     {rows.map((q) => (
                       <td key={q.id}>{q.paymentTerms ?? <span className="muted">Missing</span>}</td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Minimum order</td>
+                    <td>Minimum order</td>
                     {rows.map((q) => (
-                      <td key={q.id}>{q.moq != null ? num(q.moq) : "—"}</td>
+                      <td key={q.id}>{q.moq != null ? num(q.moq) : <span className="muted">Not stated</span>}</td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Warranty</td>
+                    <td>Warranty</td>
                     {rows.map((q) => (
                       <td key={q.id}>{q.warrantyMonths != null ? `${q.warrantyMonths} months` : <span className="muted">Missing</span>}</td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Certifications</td>
+                    <td>Certifications</td>
                     {rows.map((q) => (
                       <td key={q.id} className="small">
                         {q.certifications.join(", ") || <span className="muted">None stated</span>}
@@ -137,7 +140,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Supplier risk</td>
+                    <td>Supplier risk</td>
                     {rows.map((q) => (
                       <td key={q.id}>
                         <RiskBadge risk={q.supplierRisk} />
@@ -145,19 +148,19 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Score</td>
+                    <td>Score</td>
                     {rows.map((q) => (
                       <td key={q.id} className="tnum strong">
-                        {q.score != null ? Math.round(q.score) : "—"}
+                        {q.score != null ? Math.round(q.score) : <span className="muted">Not scored</span>}
                       </td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Strengths</td>
+                    <td>Strengths</td>
                     {rows.map((q) => (
                       <td key={q.id} className="small">
                         {q.strengths.length ? (
-                          <ul className="list-plain" style={{ display: "grid", gap: 4 }}>
+                          <ul className="list-plain src-tight-list">
                             {q.strengths.map((s) => (
                               <li key={s} className="pos">
                                 {s}
@@ -165,17 +168,17 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                             ))}
                           </ul>
                         ) : (
-                          <span className="muted">—</span>
+                          <span className="muted">None</span>
                         )}
                       </td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="ink2">Issues</td>
+                    <td>Issues</td>
                     {rows.map((q) => (
                       <td key={q.id} className="small">
                         {q.issues.length || q.missing.length ? (
-                          <ul className="list-plain" style={{ display: "grid", gap: 4 }}>
+                          <ul className="list-plain src-tight-list">
                             {q.issues.map((s) => (
                               <li key={s} className="neg">
                                 {s}
@@ -191,13 +194,13 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                   </tr>
                   {canAward ? (
                     <tr>
-                      <td className="ink2">Decision</td>
+                      <td>Decision</td>
                       {rows.map((q) => (
                         <td key={q.id}>
                           <ActionForm action={requestAwardAction}>
                             <input type="hidden" name="eventId" value={e.id} />
                             <input type="hidden" name="supplierId" value={q.supplierId} />
-                            {q.rank !== 1 ? <textarea className="textarea" name="note" style={{ minHeight: 56 }} aria-label={`Reason for choosing ${q.supplierName}`} placeholder="Why not the top-ranked proposal?" /> : <input type="hidden" name="note" value="" />}
+                            {q.rank !== 1 ? <textarea className="textarea src-award-note" name="note" aria-label={`Reason for choosing ${q.supplierName}`} placeholder="Why not the top-ranked proposal?" /> : <input type="hidden" name="note" value="" />}
                             <div className="mt-2">
                               <Submit variant={q.rank === 1 ? "primary" : "default"} size="sm">
                                 Request award
@@ -217,7 +220,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
               <HBars data={costRows} title="Landed cost by supplier" />
             </Panel>
           ) : null}
-          <p className="xs muted mt-3">Requesting an award creates an approval. Nothing is committed to a supplier until a person with authority approves it.</p>
+          <p className="src-foot-note">Requesting an award creates an approval. Nothing is committed to a supplier until a person with authority approves it.</p>
         </>
       )}
     </>

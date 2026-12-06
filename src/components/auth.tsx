@@ -8,11 +8,11 @@ export function AuthFrame({ side, children }: { side: React.ReactNode; children:
   return (
     <div className="auth">
       <aside className="auth-side">
-        <Link href="/" aria-label="Margin home" style={{ color: "inherit" }}>
+        <Link href="/" aria-label="Margin home" className="auth-home">
           <Wordmark size={22} inverse />
         </Link>
         <div>{side}</div>
-        <p className="xs" style={{ color: "#8d958f" }}>
+        <p className="auth-note">
           Margin never asks for your Google password and never stores one.
         </p>
       </aside>

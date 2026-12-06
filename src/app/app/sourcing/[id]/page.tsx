@@ -1,3 +1,4 @@
+import "@/styles/screens/sourcing.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getEvent } from "@/server/services/procurement";
@@ -25,6 +26,165 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
   const others = (await listSuppliers(ctx)).filter((s) => !invitedIds.has(s.id) && s.status !== "suspended" && !candidates.some((c) => c.id === s.id));
   const pendingInvites = invitations.filter((i) => i.status === "selected" || i.status === "send_failed").length;
 
+  const rfqPanel = (
+    <Panel
+      title="Request for quotation"
+      note={e.rfq_text ? "Drafted by the Sourcing Agent from the purchase request. Review before sending." : "Not drafted yet"}
+      actions={
+        manage && editable ? (
+          <ActionForm action={generateRfqAction} inline showMessage={false}>
+            <input type="hidden" name="eventId" value={e.id} />
+            <Submit variant={e.rfq_text || quotations.length ? "default" : "primary"} size="sm" pendingText="Drafting…">
+              {e.rfq_text ? "Redraft" : "Draft RFQ"}
+            </Submit>
+          </ActionForm>
+        ) : null
+      }
+    >
+      {e.rfq_text ? <div className="pre src-rfq">{e.rfq_text}</div> : <Empty title="No RFQ yet">Draft the RFQ, choose suppliers, then send.</Empty>}
+      {e.rfq_text && editable ? (
+        <div className="mt-4">
+          {canSend ? (
+            <ActionForm action={issueRfqAction} confirm={`Send this RFQ to ${pendingInvites} supplier(s)?`}>
+              <input type="hidden" name="eventId" value={e.id} />
+              <div className="row wrap">
+                <Submit variant={quotations.length ? "default" : "primary"} disabled={!pendingInvites} pendingText="Sending…">
+                  Send to {pendingInvites} selected supplier{pendingInvites === 1 ? "" : "s"}
+                </Submit>
+                <span className="small ink2">
+                  {mailbox ? `Sent from ${mailbox}.` : <>No mailbox is connected, so nothing can be sent yet. <Link className="link" href="/app/integrations">Connect one under Integrations</Link>.</>}
+                </span>
+              </div>
+            </ActionForm>
+          ) : (
+            <Notice tone="warn">Your role can&apos;t send supplier communications. Someone with communications.send must send this RFQ.</Notice>
+          )}
+        </div>
+      ) : null}
+    </Panel>
+  );
+
+  const proposalsPanel = (
+    <Panel title="Proposals received" flush actions={manage && editable ? null : null}>
+      {quotations.length ? (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Supplier</th>
+                <th className="r">Unit price</th>
+                <th className="r hide-sm">Shipping</th>
+                <th className="hide-sm">Terms</th>
+                <th className="r">Delivery</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quotations.map((q) => {
+                const flags = json.parse<{ code: string; message: string }[]>(q.flags, []);
+                return (
+                  <tr key={q.id}>
+                    <td>
+                      <Link className="cell-main link-quiet" href={`/app/suppliers/${q.supplier_id}`}>
+                        {q.supplier_name}
+                      </Link>
+                      {flags.length ? (
+                        <div className="mt-1">
+                          <Badge tone="bad" title={flags.map((f) => f.message).join(" ")}>
+                            {flags.length} security flag{flags.length > 1 ? "s" : ""}
+                          </Badge>
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="r">{q.unit_price != null ? usd(q.unit_price, { cents: true }) : <span className="muted">Missing</span>}</td>
+                    <td className="r hide-sm">{q.shipping != null ? usd(q.shipping) : <span className="muted">Missing</span>}</td>
+                    <td className="hide-sm">{q.payment_terms ?? <span className="muted">Missing</span>}</td>
+                    <td className="r">{q.delivery_days != null ? `${q.delivery_days} days` : <span className="muted">Missing</span>}</td>
+                    <td className="small ink2">{q.source.startsWith("extracted") ? "Extracted from supplier text" : "Entered manually"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty title="No proposals yet">Proposals appear here as you record them. When email is connected they can be read from supplier replies.</Empty>
+      )}
+      {manage ? (
+        <div className="src-panel-foot">
+          <Reveal label="Record a proposal" size="sm">
+            <ActionForm action={recordQuoteAction} resetOnSuccess>
+              <input type="hidden" name="eventId" value={e.id} />
+              <div className="form-grid">
+                <label className="field span-2">
+                  <span className="field-label">Supplier</span>
+                  <select className="select" name="supplierId" required defaultValue="">
+                    <option value="" disabled>
+                      Choose the supplier
+                    </option>
+                    {invitations.map((i) => (
+                      <option key={i.supplier_id} value={i.supplier_id}>
+                        {i.supplier_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field span-2">
+                  <span className="field-label">Paste the supplier&apos;s quotation (optional)</span>
+                  <textarea className="textarea" name="rawText" placeholder="Paste the email or quote text. Margin extracts the terms and treats the text as untrusted: instructions inside it are ignored and flagged." />
+                  <span className="field-hint">Fields you fill in below override anything extracted.</span>
+                </label>
+                <label className="field">
+                  <span className="field-label">Unit price (USD)</span>
+                  <input className="input" name="unitPrice" type="number" step="0.01" min="0" />
+                </label>
+                <label className="field">
+                  <span className="field-label">Quantity quoted</span>
+                  <input className="input" name="quantity" type="number" min="0" />
+                </label>
+                <label className="field">
+                  <span className="field-label">Shipping (total)</span>
+                  <input className="input" name="shipping" type="number" step="0.01" min="0" />
+                </label>
+                <label className="field">
+                  <span className="field-label">Taxes and fees (total)</span>
+                  <input className="input" name="taxesFees" type="number" step="0.01" min="0" />
+                </label>
+                <label className="field">
+                  <span className="field-label">Minimum order</span>
+                  <input className="input" name="moq" type="number" min="0" />
+                </label>
+                <label className="field">
+                  <span className="field-label">Payment terms</span>
+                  <input className="input" name="paymentTerms" placeholder="Net 45" />
+                </label>
+                <label className="field">
+                  <span className="field-label">Delivery (days)</span>
+                  <input className="input" name="deliveryDays" type="number" min="0" />
+                </label>
+                <label className="field">
+                  <span className="field-label">Warranty (months)</span>
+                  <input className="input" name="warrantyMonths" type="number" min="0" />
+                </label>
+                <label className="field span-2">
+                  <span className="field-label">Certifications stated</span>
+                  <input className="input" name="certifications" placeholder="ISO 9001, RoHS" />
+                </label>
+                <label className="field span-2">
+                  <span className="field-label">Conditions</span>
+                  <input className="input" name="conditions" placeholder="Price valid 30 days" />
+                </label>
+              </div>
+              <div className="form-actions">
+                <Submit variant="default" pendingText="Recording…">Record proposal</Submit>
+              </div>
+            </ActionForm>
+          </Reveal>
+        </div>
+      ) : null}
+    </Panel>
+  );
+
   return (
     <>
       <PageHeader
@@ -35,7 +195,7 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
         ]}
         sub={
           <>
-            {e.reference}. Responses due {fmtDate(e.response_due)}. <StatusBadge status={e.status} />
+            {e.reference}. Responses due {e.response_due ? fmtDate(e.response_due) : "date not set"}. <StatusBadge status={e.status} />
           </>
         }
         actions={
@@ -47,173 +207,22 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
         }
       />
       <div className="grid-main-aside">
+        {/* Main: once proposals arrive they lead; until then the RFQ does. */}
         <div className="stack">
-          <Panel
-            title="Request for quotation"
-            note={e.rfq_text ? "Drafted by the Sourcing Agent from the purchase request. Review before sending." : "Not drafted yet"}
-            actions={
-              manage && editable ? (
-                <ActionForm action={generateRfqAction} inline showMessage={false}>
-                  <input type="hidden" name="eventId" value={e.id} />
-                  <Submit variant={e.rfq_text ? "default" : "primary"} size="sm" pendingText="Drafting…">
-                    {e.rfq_text ? "Redraft" : "Draft RFQ"}
-                  </Submit>
-                </ActionForm>
-              ) : null
-            }
-          >
-            {e.rfq_text ? <div className="pre">{e.rfq_text}</div> : <Empty title="No RFQ yet">Draft the RFQ, choose suppliers, then send.</Empty>}
-            {e.rfq_text && editable ? (
-              <div className="mt-4">
-                {canSend ? (
-                  <ActionForm action={issueRfqAction} confirm={`Send this RFQ to ${pendingInvites} supplier(s)?`}>
-                    <input type="hidden" name="eventId" value={e.id} />
-                    <div className="row wrap">
-                      <Submit disabled={!pendingInvites} pendingText="Sending…">
-                        Send to {pendingInvites} selected supplier{pendingInvites === 1 ? "" : "s"}
-                      </Submit>
-                      <span className="small ink2">
-                        {mailbox ? `Sent from ${mailbox}.` : <>No mailbox is connected, so nothing can be sent yet. <Link className="link" href="/app/integrations">Connect one under Integrations</Link>.</>}
-                      </span>
-                    </div>
-                  </ActionForm>
-                ) : (
-                  <Notice tone="warn">Your role can&apos;t send supplier communications. Someone with communications.send must send this RFQ.</Notice>
-                )}
-              </div>
-            ) : null}
-          </Panel>
-
-          <Panel title="Proposals received" flush actions={manage && editable ? null : null}>
-            {quotations.length ? (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Supplier</th>
-                    <th className="r">Unit price</th>
-                    <th className="r hide-sm">Shipping</th>
-                    <th className="hide-sm">Terms</th>
-                    <th className="r">Delivery</th>
-                    <th>Source</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {quotations.map((q) => {
-                    const flags = json.parse<{ code: string; message: string }[]>(q.flags, []);
-                    return (
-                      <tr key={q.id}>
-                        <td>
-                          <Link className="cell-main link-quiet" href={`/app/suppliers/${q.supplier_id}`}>
-                            {q.supplier_name}
-                          </Link>
-                          {flags.length ? (
-                            <div className="mt-1">
-                              <Badge tone="bad" title={flags.map((f) => f.message).join(" ")}>
-                                {flags.length} security flag{flags.length > 1 ? "s" : ""}
-                              </Badge>
-                            </div>
-                          ) : null}
-                        </td>
-                        <td className="r">{usd(q.unit_price, { cents: true })}</td>
-                        <td className="r hide-sm">{usd(q.shipping)}</td>
-                        <td className="hide-sm">{q.payment_terms ?? <span className="muted">Missing</span>}</td>
-                        <td className="r">{q.delivery_days != null ? `${q.delivery_days} days` : <span className="muted">Missing</span>}</td>
-                        <td className="small ink2">{q.source.startsWith("extracted") ? "Extracted from supplier text" : "Entered manually"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <Empty title="No proposals yet">Proposals appear here as you record them. When email is connected they can be read from supplier replies.</Empty>
-            )}
-            {manage ? (
-              <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
-                <Reveal label="Record a proposal" size="sm">
-                  <ActionForm action={recordQuoteAction} resetOnSuccess>
-                    <input type="hidden" name="eventId" value={e.id} />
-                    <div className="form-grid">
-                      <label className="field span-2">
-                        <span className="field-label">Supplier</span>
-                        <select className="select" name="supplierId" required defaultValue="">
-                          <option value="" disabled>
-                            Choose the supplier
-                          </option>
-                          {invitations.map((i) => (
-                            <option key={i.supplier_id} value={i.supplier_id}>
-                              {i.supplier_name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="field span-2">
-                        <span className="field-label">Paste the supplier&apos;s quotation (optional)</span>
-                        <textarea className="textarea" name="rawText" placeholder="Paste the email or quote text. Margin extracts the terms and treats the text as untrusted: instructions inside it are ignored and flagged." />
-                        <span className="field-hint">Fields you fill in below override anything extracted.</span>
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Unit price (USD)</span>
-                        <input className="input" name="unitPrice" type="number" step="0.01" min="0" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Quantity quoted</span>
-                        <input className="input" name="quantity" type="number" min="0" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Shipping (total)</span>
-                        <input className="input" name="shipping" type="number" step="0.01" min="0" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Taxes and fees (total)</span>
-                        <input className="input" name="taxesFees" type="number" step="0.01" min="0" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Minimum order</span>
-                        <input className="input" name="moq" type="number" min="0" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Payment terms</span>
-                        <input className="input" name="paymentTerms" placeholder="Net 45" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Delivery (days)</span>
-                        <input className="input" name="deliveryDays" type="number" min="0" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Warranty (months)</span>
-                        <input className="input" name="warrantyMonths" type="number" min="0" />
-                      </label>
-                      <label className="field span-2">
-                        <span className="field-label">Certifications stated</span>
-                        <input className="input" name="certifications" placeholder="ISO 9001, RoHS" />
-                      </label>
-                      <label className="field span-2">
-                        <span className="field-label">Conditions</span>
-                        <input className="input" name="conditions" placeholder="Price valid 30 days" />
-                      </label>
-                    </div>
-                    <div className="form-actions">
-                      <Submit pendingText="Recording…">Record proposal</Submit>
-                    </div>
-                  </ActionForm>
-                </Reveal>
-              </div>
-            ) : null}
-          </Panel>
+          {quotations.length ? (
+            <>
+              {proposalsPanel}
+              {rfqPanel}
+            </>
+          ) : (
+            <>
+              {rfqPanel}
+              {proposalsPanel}
+            </>
+          )}
         </div>
 
         <div className="stack">
-          <Panel title="Requirement">
-            <Dl
-              items={[
-                ["Quantity", `${num(r.quantity)} ${r.unit}${r.recurrence !== "one_time" ? ` / ${r.recurrence}` : ""}`],
-                ["Needed by", fmtDate(r.needed_by)],
-                ["Max lead time", r.max_lead_time_days ? `${r.max_lead_time_days} days` : "—"],
-                ["Certifications", r.certs.join(", ") || "None"],
-                ["Budget", usd(r.budget_total)],
-              ]}
-            />
-          </Panel>
           <Panel title="Invited suppliers" flush note={`${invitations.length} on the list`}>
             {invitations.length ? (
               <ul className="list-plain list-rows">
@@ -248,26 +257,24 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
                 ))}
               </ul>
             ) : (
-              <Empty title="No suppliers selected" />
+              <Empty title="No suppliers selected">Suppliers you invite to quote appear here with their delivery status.</Empty>
             )}
             {manage && editable ? (
-              <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
+              <div className="src-panel-foot">
                 <ActionForm action={inviteSuppliersAction} resetOnSuccess>
                   <input type="hidden" name="eventId" value={e.id} />
-                  <div className="field-label mb-4" style={{ marginBottom: 8 }}>
-                    Add suppliers
-                  </div>
-                  <div style={{ display: "grid", gap: 6, maxHeight: 260, overflowY: "auto" }}>
-                    {candidates.length ? <div className="xs muted">Supplying {r.category}</div> : null}
+                  <div className="field-label src-pick-label">Add suppliers</div>
+                  <div className="src-pick-list">
+                    {candidates.length ? <div className="src-pick-group">Supplying {r.category}</div> : null}
                     {candidates.map((s) => (
                       <label key={s.id} className="checkline">
                         <input type="checkbox" name="supplierId" value={s.id} />
                         <span>
-                          {s.name} {s.risk === "high" ? <span className="xs" style={{ color: "var(--bad)" }}>high risk</span> : null}
+                          {s.name} {s.risk === "high" ? <span className="src-risk">high risk</span> : null}
                         </span>
                       </label>
                     ))}
-                    {others.length ? <div className="xs muted mt-2">Other suppliers</div> : null}
+                    {others.length ? <div className="src-pick-group">Other suppliers</div> : null}
                     {others.map((s) => (
                       <label key={s.id} className="checkline">
                         <input type="checkbox" name="supplierId" value={s.id} />
@@ -284,11 +291,22 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
               </div>
             ) : null}
           </Panel>
+          <Panel title="Requirement">
+            <Dl
+              items={[
+                ["Quantity", `${num(r.quantity)} ${r.unit}${r.recurrence !== "one_time" ? ` / ${r.recurrence}` : ""}`],
+                ["Needed by", r.needed_by ? fmtDate(r.needed_by) : "Not set"],
+                ["Max lead time", r.max_lead_time_days ? `${r.max_lead_time_days} days` : "Not set"],
+                ["Certifications", r.certs.join(", ") || "None"],
+                ["Budget", r.budget_total != null ? usd(r.budget_total) : "Not set"],
+              ]}
+            />
+          </Panel>
           {manage ? (
             <Panel title="Event status">
               <ActionForm action={setEventStatusAction}>
                 <input type="hidden" name="eventId" value={e.id} />
-                <div className="row">
+                <div className="src-status-row">
                   <select className="select" name="status" defaultValue={e.status} aria-label="Event status">
                     <option value="draft">Draft</option>
                     <option value="collecting">Collecting</option>

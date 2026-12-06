@@ -1,4 +1,8 @@
-/* Margin design tokens — see docs/DESIGN_SYSTEM.md */
+/* Hallmark · shape: Bento Grid (/), app screen (/app) · genre: modern-minimal · theme: brand · redesign: full · draw: 69b0bf
+ * paper: #eeede8 (stone) · accent: #1e4636 (forest), copper #a65a2c as the second ink · display: Newsreader · body: IBM Plex Sans · hero: Stage (/), split (/login, /signup) · nav: edge-aligned bar · footer: mast · signature: the negotiation that stops and waits for a person
+ * axes: light/roman-serif/cool · posture: Restrained · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R3 V4 · weakest: R (the page is long on words), cut to one idea per section and moved the product samples into one bento
+ * tokens: the project's own names stay (--paper, --ink, --forest…); Hallmark's roles alias them below. See DESIGN.md. */
 @import "@fontsource-variable/newsreader/opsz.css";
 @import "@fontsource-variable/newsreader/opsz-italic.css";
 @import "@fontsource/ibm-plex-sans/400.css";
@@ -17,8 +21,12 @@
   /* Ink: graphite */
   --ink: #1c2024;
   --ink-2: #4f555b;
-  --ink-3: #7a8086;
+  --ink-3: #62676c;
   --ink-inverse: #f4f3ef;
+  /* Text on a filled status colour (the stop flag) */
+  --ink-on-signal: #fbfaf7;
+  /* Input and control edges: 3:1 against the surfaces they sit on */
+  --field-edge: #8a8a82;
 
   /* Brand */
   --forest: #1e4636;
@@ -26,12 +34,29 @@
   --forest-tint: #e1eae4;
   --forest-ink: #1b4a37;
   --copper: #a65a2c;
+  --copper-ink: #9a5126;
   --copper-tint: #f2e5da;
+
+  /* The dark band (oversight section, sign-in side panel). Same in both themes. */
+  --band: #1b2421;
+  --band-raised: #222c28;
+  --band-ink: #e9e8e2;
+  --band-ink-2: #b5bab4;
+  --band-line: #39453f;
+  --band-mark: #9fc7b0;
+  --band-copper: #d8956a;
+  --band-warm: #2a2420;
+
+  /* Google's sign-in button, per Google's branding guidelines */
+  --google-fill: #fdfdfc;
+  --google-fill-hover: #f8f9fa;
+  --google-stroke: #747775;
+  --google-ink: #1f1f1f;
 
   /* Status — always paired with an icon or word */
   --good: #2c6b45;
   --good-tint: #e2eee5;
-  --warn: #9a6612;
+  --warn: #87590f;
   --warn-tint: #f5ebd6;
   --bad: #a1372a;
   --bad-tint: #f6e2de;
@@ -75,9 +100,96 @@
   --r-lg: 10px;
 
   --shadow-pop: 0 1px 2px rgb(28 32 36 / 0.06), 0 8px 24px rgb(28 32 36 / 0.12);
+  --shadow-lift: 0 1px 2px rgb(28 32 36 / 0.05);
+  --scrim: rgb(20 23 25 / 0.32);
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--forest);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Hallmark roles, mapped onto Margin's names */
+  --color-paper: var(--paper);
+  --color-paper-2: var(--surface);
+  --color-paper-3: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--ink-3);
+  --color-rule: var(--line);
+  --color-accent: var(--forest);
+  --color-accent-ink: var(--ink-inverse);
+  --color-focus: var(--forest);
+  --color-error: var(--bad);
+  --color-success: var(--good);
+  --font-body: var(--font-ui);
+  --radius-card: var(--r-md);
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: none;
+
+  /* Marketing scale: 1.25 from a 16px body */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --text-display: clamp(2.75rem, 4.4vw + 1rem, 5.25rem);
+  --text-display-s: clamp(2.25rem, 3.4vw + 0.5rem, 3.75rem);
+  --text-section: clamp(2.25rem, 2.2vw + 1.25rem, 3.25rem);
+  --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem);
+  --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.3125rem);
+  --tracking-display: -0.02em;
+
+  /* Space beyond the 4px grid's small steps */
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --container: 1312px;
+  --gutter: 64px;
+  --gap-columns: 32px;
+  --section-gap-s: 120px;
+  --section-gap: 144px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* Layers */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* App chrome */
+  --topbar-h: 56px;
+  --control-h: 36px;
+  --control-h-sm: 32px;
   color-scheme: light;
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+    --section-gap-s: 80px;
+    --section-gap: 96px;
+  }
+}
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --section-gap-s: 64px;
+    --section-gap: 72px;
+    --gap-columns: 16px;
+  }
 }
 
 html[data-theme="dark"] {
@@ -91,11 +203,14 @@ html[data-theme="dark"] {
   --ink-2: #b2b4b1;
   --ink-3: #868b8c;
   --ink-inverse: #141719;
+  --ink-on-signal: #fbfaf7;
+  --field-edge: #6a7470;
   --forest: #6fb08f;
   --forest-hover: #84c0a1;
   --forest-tint: #1d2e26;
   --forest-ink: #8cc5a6;
   --copper: #d98d5e;
+  --copper-ink: #d98d5e;
   --copper-tint: #33241b;
   --good: #6fb08f;
   --good-tint: #1d2e26;
@@ -110,6 +225,8 @@ html[data-theme="dark"] {
   --series-neutral: #7d8386;
   --grid: #2a3034;
   --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.5);
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.3);
+  --scrim: rgb(0 0 0 / 0.5);
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--forest);
   color-scheme: dark;
 }
@@ -124,6 +241,17 @@ html,
 body {
   margin: 0;
   padding: 0;
+  overflow-x: clip;
+}
+
+html {
+  scrollbar-color: var(--line-strong) var(--paper);
+  scroll-padding-top: 88px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--forest) 22%, transparent);
+  color: var(--ink);
 }
 
 body {
@@ -134,6 +262,7 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  caret-color: var(--forest);
 }
 
 h1,
@@ -143,14 +272,22 @@ h4 {
   margin: 0;
   font-weight: 500;
   line-height: 1.2;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
 }
 
 p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 a {
   color: inherit;
+}
+
+a:active {
+  color: var(--ink);
 }
 
 button,
@@ -194,16 +331,17 @@ textarea {
 
 .skip-link {
   position: absolute;
-  left: -999px;
+  left: 8px;
   top: 8px;
-  z-index: 100;
+  z-index: var(--z-tooltip);
   background: var(--forest);
   color: var(--ink-inverse);
-  padding: 8px 12px;
+  padding: var(--space-xs) var(--space-sm);
   border-radius: var(--r-sm);
+  transform: translateY(-200%);
 }
 .skip-link:focus {
-  left: 8px;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -211,6 +349,8 @@ textarea {
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

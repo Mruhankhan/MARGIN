@@ -5,15 +5,15 @@ export function SiteFooter() {
   return (
     <footer className="footer">
       <div className="site-wrap">
+        <div className="footer-mast">
+          <Link href="/" aria-label="Margin home" className="footer-mark">
+            <Wordmark size={44} />
+          </Link>
+          <p className="footer-line">AI commercial operations, with a person approving every commitment.</p>
+        </div>
         <div className="footer-grid">
-          <div>
-            <Wordmark size={20} />
-            <p className="mt-3" style={{ maxWidth: "34ch" }}>
-              AI commercial operations, with a person approving every commitment.
-            </p>
-          </div>
-          <div>
-            <h3>Product</h3>
+          <nav aria-labelledby="footer-product">
+            <h2 id="footer-product">Product</h2>
             <ul>
               <li>
                 <Link href="/#product">Commercial intelligence engine</Link>
@@ -25,9 +25,9 @@ export function SiteFooter() {
                 <Link href="/#pricing">Pricing</Link>
               </li>
             </ul>
-          </div>
-          <div>
-            <h3>Trust</h3>
+          </nav>
+          <nav aria-labelledby="footer-trust">
+            <h2 id="footer-trust">Trust</h2>
             <ul>
               <li>
                 <Link href="/#security">Security and oversight</Link>
@@ -36,9 +36,9 @@ export function SiteFooter() {
                 <Link href="/#solutions">Use cases</Link>
               </li>
             </ul>
-          </div>
-          <div>
-            <h3>Get started</h3>
+          </nav>
+          <nav aria-labelledby="footer-start">
+            <h2 id="footer-start">Get started</h2>
             <ul>
               <li>
                 <Link href="/login">Sign in</Link>
@@ -47,9 +47,9 @@ export function SiteFooter() {
                 <Link href="/signup">Create a workspace</Link>
               </li>
             </ul>
-          </div>
+          </nav>
         </div>
-        <p className="xs mt-6" style={{ color: "var(--ink-3)" }}>
+        <p className="footer-legal">
           Companies and figures in the product previews on this site are illustrative examples. © {new Date().getFullYear()} Margin.
         </p>
       </div>

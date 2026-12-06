@@ -19,25 +19,25 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       side={
         <>
           <h2>A person approves every commitment.</h2>
-          <p className="mt-3" style={{ color: "#b5bab4", maxWidth: "40ch" }}>
+          <p className="auth-side-copy">
             Margin runs sourcing, negotiation and contract review inside your company’s limits. Agents prepare the work; people with the right authority decide.
           </p>
         </>
       }
     >
-      <h1 className="display" style={{ fontSize: 34, fontWeight: 400, marginBottom: 8 }}>
+      <h1 className="auth-title">
         Sign in to Margin
       </h1>
-      <p className="small ink2" style={{ marginBottom: 24 }}>
+      <p className="auth-sub">
         Use the Google account you use for work.
       </p>
       {sp.signed_out ? (
-        <div className="notice" data-tone="good" role="status" style={{ marginBottom: 16 }}>
+        <div className="notice" data-tone="good" role="status">
           You’ve signed out.
         </div>
       ) : null}
       {error ? (
-        <div className="notice" data-tone="bad" role="alert" style={{ marginBottom: 16 }}>
+        <div className="notice" data-tone="bad" role="alert">
           {error}
           {sp.invite ? (
             <>

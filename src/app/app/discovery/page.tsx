@@ -1,3 +1,4 @@
+import "@/styles/screens/suppliers.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listSuppliers, supplierFilterOptions, supplierScore, type SupplierFilters } from "@/server/services/suppliers";
@@ -49,11 +50,6 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
           </Link>
         }
       />
-      <div className="mb-4">
-        <Notice tone="info" title="Searching your own records only">
-          No external supplier directory is connected, so Margin does not invent new suppliers. Add prospects manually, or connect a directory in <Link className="link" href="/app/integrations">Integrations</Link>.
-        </Notice>
-      </div>
 
       {compared.length ? (
         <Panel
@@ -97,7 +93,12 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
                       const fr = scores[s.id].factors.find((x) => x.factor === f)!;
                       return (
                         <td key={s.id}>
-                          {fr.value != null ? <span className="tnum">{Math.round(fr.value)}</span> : <span className="muted">—</span>} <Provenance p={fr.provenance} source={fr.source} />
+                          {fr.value != null ? (
+                            <>
+                              <span className="tnum">{Math.round(fr.value)}</span>{" "}
+                            </>
+                          ) : null}
+                          <Provenance p={fr.provenance} source={fr.source} />
                         </td>
                       );
                     })}
@@ -107,20 +108,20 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
                   <td className="ink2">On-time delivery, last 3 periods</td>
                   {compared.map((s) => (
                     <td key={s.id} className="tnum">
-                      {pct(s.onTime, 0)}
+                      {s.onTime != null ? pct(s.onTime, 0) : <span className="muted">Not available</span>}
                     </td>
                   ))}
                 </tr>
                 <tr>
                   <td className="ink2">Lead time</td>
                   {compared.map((s) => (
-                    <td key={s.id}>{s.lead_time_days != null ? `${s.lead_time_days} days` : "—"}</td>
+                    <td key={s.id}>{s.lead_time_days != null ? `${s.lead_time_days} days` : <span className="muted">Not set</span>}</td>
                   ))}
                 </tr>
                 <tr>
                   <td className="ink2">Minimum order</td>
                   {compared.map((s) => (
-                    <td key={s.id}>{s.min_order_qty != null ? s.min_order_qty.toLocaleString("en-US") : "—"}</td>
+                    <td key={s.id} className="tnum">{s.min_order_qty != null ? s.min_order_qty.toLocaleString("en-US") : <span className="muted">Not set</span>}</td>
                   ))}
                 </tr>
                 <tr>
@@ -143,7 +144,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
             </table>
           </div>
           {can(ctx, "sourcing.manage") ? (
-            <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
+            <div className="sup-panel-foot">
               {openEvents.length ? (
                 <ActionForm action={inviteSuppliersAction} inline>
                   {compared.map((s) => (
@@ -152,7 +153,7 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
                   <label className="small" htmlFor="eventId">
                     Invite these suppliers to
                   </label>
-                  <select id="eventId" className="select select-sm" name="eventId" style={{ width: "auto" }}>
+                  <select id="eventId" className="select select-sm sup-auto" name="eventId">
                     {openEvents.map((e) => (
                       <option key={e.id} value={e.id}>
                         {e.reference}: {e.title}
@@ -171,9 +172,9 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
         </Panel>
       ) : null}
 
-      <div className="grid-main-aside" style={{ gridTemplateColumns: "260px minmax(0, 1fr)" }}>
+      <div className="sup-disc-grid">
         <Panel title="Filters">
-          <form method="get" className="stack" style={{ display: "grid", gap: 12 }}>
+          <form method="get" className="sup-filters">
             <label className="field">
               <span className="field-label">Keywords</span>
               <input className="input" name="q" defaultValue={sp.q} placeholder="anodizing, CNC, Ohio" />
@@ -226,8 +227,8 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
               <span className="field-label">Score at least</span>
               <input className="input" name="minScore" type="number" min="0" max="100" defaultValue={sp.minScore} />
             </label>
-            <div className="row">
-              <button type="submit" className="btn btn-primary">
+            <div className="sup-filter-actions">
+              <button type="submit" className="btn">
                 Apply
               </button>
               {active ? (
@@ -239,70 +240,90 @@ export default async function DiscoveryPage({ searchParams }: { searchParams: Pr
           </form>
         </Panel>
 
-        <Panel title={`${results.length} supplier${results.length === 1 ? "" : "s"}`} note="Select up to four to compare side by side" flush>
-          {results.length === 0 ? (
-            <Empty title="No suppliers match" action={<Link className="btn" href="/app/discovery">Clear filters</Link>}>
-              Widen the filters, or add a prospect you already know about.
-            </Empty>
-          ) : (
-            <form method="get">
-              {Object.entries(sp)
-                .filter(([k, v]) => v && k !== "compare" && k !== "shortlist")
-                .map(([k, v]) => (
-                  <input key={k} type="hidden" name={k} value={v} />
-                ))}
-              <ul className="list-plain list-rows">
-                {results.map((s) => (
-                  <li key={s.id}>
-                    <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
-                      <input type="checkbox" name="compareId" value={s.id} defaultChecked={compareIds.includes(s.id)} aria-label={`Compare ${s.name}`} style={{ marginTop: 4, accentColor: "var(--forest)" }} />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="row-between wrap">
-                          <Link href={`/app/suppliers/${s.id}`} className="strong link-quiet">
-                            {s.name}
-                          </Link>
-                          <div className="row wrap">
-                            {shortlist.includes(s.id) ? <span className="badge" data-tone="brand">Shortlisted</span> : null}
-                            <StatusBadge status={s.status} />
-                            <RiskBadge risk={s.risk} />
-                          </div>
-                        </div>
-                        <p className="small ink2 mt-1">{s.description}</p>
-                        <div className="row wrap small mt-2" style={{ gap: 16 }}>
-                          <span>
-                            Score <ScoreCell score={s.score} coverage={s.coverage} />
-                          </span>
-                          <span>On time {pct(s.onTime, 0)}</span>
-                          <span>Lead time {s.lead_time_days != null ? `${s.lead_time_days} days` : "—"}</span>
-                          <span className="ink2">{[s.city, s.country].filter(Boolean).join(", ")}</span>
-                          {s.spend12m ? <span className="ink2">{usd(s.spend12m, { compact: true })} spend, 12 months</span> : null}
-                        </div>
-                        <div className="chip-row mt-2">
-                          {s.categoryList.map((c) => (
-                            <span key={c} className="chip">
-                              {c}
-                            </span>
-                          ))}
-                          {s.certifications.map((c) => (
-                            <span key={c} className="chip">
-                              {c}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="table-foot">
-                <span>Comparison uses only the facts on file.</span>
-                <button type="submit" className="btn btn-sm" formAction="/app/discovery/compare">
-                  Compare selected
-                </button>
-              </div>
-            </form>
-          )}
-        </Panel>
+        <div className="sup-disc-main">
+          <Notice tone="info" title="Searching your own records only">
+            No external supplier directory is connected, so Margin does not invent new suppliers. Add prospects manually, or connect a directory in <Link className="link" href="/app/integrations">Integrations</Link>.
+          </Notice>
+          <Panel title={`${results.length} supplier${results.length === 1 ? "" : "s"}`} note="Select up to four to compare side by side" flush>
+            {results.length === 0 ? (
+              <Empty title="No suppliers match" action={<Link className="btn" href="/app/discovery">Clear filters</Link>}>
+                Widen the filters, or add a prospect you already know about.
+              </Empty>
+            ) : (
+              <form method="get">
+                {Object.entries(sp)
+                  .filter(([k, v]) => v && k !== "compare" && k !== "shortlist")
+                  .map(([k, v]) => (
+                    <input key={k} type="hidden" name={k} value={v} />
+                  ))}
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th className="sup-compare-col">
+                          <span className="sr-only">Compare</span>
+                        </th>
+                        <th>Supplier</th>
+                        <th>Status</th>
+                        <th className="r">Score</th>
+                        <th className="r">On time</th>
+                        <th className="r">Lead time</th>
+                        <th className="r hide-sm">Spend, 12 months</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {results.map((s) => (
+                        <tr key={s.id}>
+                          <td>
+                            <input type="checkbox" className="sup-check" name="compareId" value={s.id} defaultChecked={compareIds.includes(s.id)} aria-label={`Compare ${s.name}`} />
+                          </td>
+                          <td>
+                            <Link href={`/app/suppliers/${s.id}`} className="cell-main link-quiet">
+                              {s.name}
+                            </Link>
+                            <div className="cell-sub">{[s.city, s.country].filter(Boolean).join(", ")}</div>
+                            <p className="small ink2 sup-result-desc">{s.description}</p>
+                            <div className="chip-row sup-chips">
+                              {s.categoryList.map((c) => (
+                                <span key={c} className="chip">
+                                  {c}
+                                </span>
+                              ))}
+                              {s.certifications.map((c) => (
+                                <span key={c} className="chip">
+                                  {c}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="sup-badges">
+                              {shortlist.includes(s.id) ? <span className="badge" data-tone="brand">Shortlisted</span> : null}
+                              <StatusBadge status={s.status} />
+                              <RiskBadge risk={s.risk} />
+                            </div>
+                          </td>
+                          <td className="r">
+                            <ScoreCell score={s.score} coverage={s.coverage} />
+                          </td>
+                          <td className="r tnum">{s.onTime != null ? pct(s.onTime, 0) : <span className="muted">Not available</span>}</td>
+                          <td className="r tnum sup-nowrap">{s.lead_time_days != null ? `${s.lead_time_days} days` : <span className="muted">Not set</span>}</td>
+                          <td className="r tnum hide-sm">{s.spend12m ? usd(s.spend12m, { compact: true }) : <span className="muted">None</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="table-foot">
+                  <span>Comparison uses only the facts on file.</span>
+                  <button type="submit" className="btn btn-sm" formAction="/app/discovery/compare">
+                    Compare selected
+                  </button>
+                </div>
+              </form>
+            )}
+          </Panel>
+        </div>
       </div>
     </>
   );

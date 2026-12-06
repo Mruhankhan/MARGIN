@@ -16,22 +16,22 @@ export default async function SelectOrganizationPage({ searchParams }: { searchP
   if (memberships.length === 0) redirect("/onboarding");
   return (
     <AuthFrame side={<h2>Choose where to work.</h2>}>
-      <h1 className="display" style={{ fontSize: 30, fontWeight: 400, marginBottom: 6 }}>
+      <h1 className="auth-title">
         Your organizations
       </h1>
-      <p className="small ink2" style={{ marginBottom: 20 }}>
+      <p className="auth-sub">
         Signed in as {session.account.email}. Each organization’s data is separate.
       </p>
       {sp.error ? (
-        <div className="notice" data-tone="bad" role="alert" style={{ marginBottom: 16 }}>
+        <div className="notice" data-tone="bad" role="alert">
           You’re not an active member of that organization any more.
         </div>
       ) : session.ctx === null ? (
-        <div className="notice" style={{ marginBottom: 16 }}>
+        <div className="notice">
           Pick an organization to continue. If one you expected is missing, your access there may have been suspended.
         </div>
       ) : null}
-      <ul className="list-plain" style={{ display: "grid", gap: 8 }}>
+      <ul className="list-plain choice-list">
         {memberships.map((m) => (
           <li key={m.user_id}>
             <form action={selectOrganizationAction}>
@@ -55,7 +55,7 @@ export default async function SelectOrganizationPage({ searchParams }: { searchP
         </Link>
       </p>
       <form action="/auth/signout" method="post" className="mt-3">
-        <button type="submit" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0 }}>
+        <button type="submit" className="btn btn-ghost btn-sm btn-inline">
           Sign out
         </button>
       </form>

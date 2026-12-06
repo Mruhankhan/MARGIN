@@ -1,0 +1,344 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full · group: sourcing */
+
+/* Screen styles for sourcing events, proposal comparison and negotiations.
+   Every class is prefixed src- so it cannot collide with another group. */
+
+/* ---------- Shared bits ---------- */
+.src-panel-foot {
+  padding: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.src-bullets {
+  margin: var(--s1) 0 0;
+  padding-left: var(--s5);
+}
+.src-tight-list {
+  display: grid;
+  gap: var(--s1);
+}
+.src-lead-in {
+  margin-bottom: var(--s2);
+}
+.src-none {
+  color: var(--ink-3);
+}
+.src-stack-form {
+  display: grid;
+  gap: var(--s3);
+}
+.src-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* ---------- Sourcing event ---------- */
+/* The RFQ text sits in a tinted well, not a bordered box inside the panel. */
+.pre.src-rfq {
+  border: 0;
+  background: var(--paper);
+}
+.src-pick-label {
+  margin-bottom: var(--s2);
+}
+.src-pick-list {
+  display: grid;
+  gap: var(--s2);
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.src-pick-group {
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+}
+.src-pick-group + .src-pick-group,
+.checkline + .src-pick-group {
+  margin-top: var(--s2);
+}
+.src-risk {
+  font-size: var(--t-xs);
+  color: var(--bad);
+}
+.src-status-row {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.src-status-row .select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---------- Comparison ---------- */
+.src-compare th {
+  vertical-align: bottom;
+}
+.src-compare tbody td:first-child {
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.src-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+.src-compare-head .link-quiet {
+  color: var(--ink);
+  font-weight: 500;
+}
+.src-compare tr.src-compare-total td {
+  font-weight: 500;
+}
+.src-award-note {
+  min-height: 56px;
+}
+.src-foot-note {
+  margin-top: var(--s3);
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+  max-width: 72ch;
+}
+
+/* ---------- New negotiation ---------- */
+.src-form {
+  max-width: 880px;
+}
+.src-concessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--s2) var(--s4);
+}
+
+/* ---------- Negotiation workspace ---------- */
+/* Extends .neg-grid: the decision column comes first in the document and sits
+   on the right on wide screens; the record of the negotiation leads the page. */
+.neg-grid.src-neg {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas:
+    "main decide"
+    "main context";
+  grid-template-rows: auto 1fr;
+}
+.src-neg-main {
+  grid-area: main;
+  min-width: 0;
+}
+.src-neg-decide {
+  grid-area: decide;
+  min-width: 0;
+}
+.src-neg-context {
+  grid-area: context;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .neg-grid.src-neg {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+@media (max-width: 860px) {
+  .neg-grid.src-neg {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "decide"
+      "main"
+      "context";
+    grid-template-rows: auto;
+  }
+}
+
+/* The position: the supplier's latest offer read against target and maximum. */
+.src-position {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--s4);
+  padding-bottom: var(--s4);
+}
+.src-fig {
+  min-width: 0;
+  padding: 0 var(--s3);
+  border-left: 1px solid var(--line);
+}
+.src-fig:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.src-fig:last-child {
+  padding-right: 0;
+}
+.src-fig-label {
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.src-fig-value {
+  font-size: var(--t-lg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--s1);
+}
+.src-fig-foot {
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+  margin-top: var(--s1);
+}
+.src-fig .price-big {
+  margin-top: var(--s1);
+  line-height: 1.1;
+}
+.price-big.src-over {
+  color: var(--bad);
+}
+.src-fig-value.src-saving {
+  color: var(--good);
+}
+.src-fig-value.src-none,
+.price-big.src-none {
+  font-size: var(--t-base);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+@media (max-width: 1240px) {
+  .src-position {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--s4);
+  }
+  .src-fig:first-child {
+    grid-column: 1 / -1;
+  }
+  .src-fig:nth-child(2n) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* The thread: messages as tinted wells with a side rule, not cards in a card. */
+.src-thread .msg {
+  border: 0;
+  border-left: 2px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+}
+.src-thread .msg[data-dir="outbound"] {
+  border-left-color: var(--series-ours);
+}
+.src-thread .msg[data-dir="inbound"] {
+  border-left-color: var(--series-supplier);
+}
+.src-thread .msg[data-dir="internal"] {
+  background: transparent;
+  border-left-style: dashed;
+}
+.src-msg-author {
+  color: var(--ink);
+  font-weight: 500;
+}
+.src-msg-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.src-msg-badges:empty {
+  display: none;
+}
+.src-note-row {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.src-note-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.src-mail-body {
+  max-height: 220px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--s3);
+  background: var(--paper);
+  border-radius: var(--r-sm);
+}
+
+/* Rounds: the party marker beside each offer. */
+.src-party {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.src-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--series-supplier);
+}
+.src-dot.src-dot-us {
+  background: var(--series-ours);
+}
+
+/* Mode choice and the decision column. */
+.src-mode-list {
+  display: grid;
+  gap: var(--s2);
+}
+.src-mode-list .checkline {
+  align-items: flex-start;
+}
+.src-steps {
+  display: grid;
+  gap: var(--s4);
+}
+.src-steps > * + * {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.src-approval-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+/* Interactive states for the controls these screens style. */
+.src-pick-list .checkline input:active,
+.src-mode-list .checkline input:active {
+  transform: translateY(1px);
+}
+.src-pick-list .checkline input:disabled,
+.src-mode-list .checkline input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.src-pick-list .checkline:hover,
+.src-mode-list .checkline:hover {
+  color: var(--ink);
+}
+.src-compare-head .link-quiet:hover {
+  color: var(--forest-ink);
+}
+.src-compare-head .link-quiet:active {
+  transform: translateY(1px);
+}
+.src-compare-head .link-quiet:focus-visible,
+.src-pick-list .checkline input:focus-visible,
+.src-mode-list .checkline input:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+.src-pick-list .checkline input,
+.src-mode-list .checkline input,
+.src-compare-head .link-quiet {
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .src-pick-list .checkline input,
+  .src-mode-list .checkline input,
+  .src-compare-head .link-quiet {
+    transition: none;
+  }
+}

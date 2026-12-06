@@ -1,3 +1,4 @@
+import "@/styles/screens/governance.css";
 import { requireCtx } from "@/server/auth/session";
 import { getPolicy } from "@/server/services/policies";
 import { can } from "@/server/services/context";
@@ -28,29 +29,29 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
         sub={`The rules every agent and person works inside. Version ${p.version}${p.updatedBy ? `, last changed by ${p.updatedBy} ${relative(p.updatedAt)}` : ""}. Policies are read from here on every check; nothing a supplier writes can change them.`}
       />
 
-      <Panel className="mb-4">
-        <div className="row-between wrap">
-          <div style={{ maxWidth: 680 }}>
-            <div className="row" style={{ gap: 8 }}>
-              <Icon name="stop" />
-              <h2 className="panel-title">Emergency stop</h2>
-            </div>
-            <p className="small ink2 mt-1">
-              {p.emergencyStop
-                ? "Active. Agents can still research and analyze, but no message is sent and nothing moves toward a commitment until a person releases the stop."
-                : "Halts every AI-initiated send and commitment step immediately, across all negotiations. Research and analysis continue."}
-            </p>
+      <section className="panel gov-stop" data-active={p.emergencyStop ? "true" : undefined} aria-labelledby="gov-stop-title">
+        <div className="gov-stop-text">
+          <div className="gov-stop-title">
+            <Icon name="stop" />
+            <h2 className="panel-title" id="gov-stop-title">
+              Emergency stop
+            </h2>
           </div>
-          {manage ? (
-            <ActionForm action={emergencyStopAction} inline confirm={p.emergencyStop ? "Release the emergency stop?" : "Stop all AI-initiated actions now?"}>
-              <input type="hidden" name="on" value={p.emergencyStop ? "0" : "1"} />
-              <Submit variant={p.emergencyStop ? "default" : "danger"}>{p.emergencyStop ? "Release emergency stop" : "Activate emergency stop"}</Submit>
-            </ActionForm>
-          ) : (
-            <span className="small ink2">Only people with policies.manage can use this.</span>
-          )}
+          <p className="gov-stop-copy">
+            {p.emergencyStop
+              ? "Active. Agents can still research and analyze, but no message is sent and nothing moves toward a commitment until a person releases the stop."
+              : "Halts every AI-initiated send and commitment step immediately, across all negotiations. Research and analysis continue."}
+          </p>
         </div>
-      </Panel>
+        {manage ? (
+          <ActionForm action={emergencyStopAction} inline confirm={p.emergencyStop ? "Release the emergency stop?" : "Stop all AI-initiated actions now?"}>
+            <input type="hidden" name="on" value={p.emergencyStop ? "0" : "1"} />
+            <Submit variant={p.emergencyStop ? "default" : "danger"}>{p.emergencyStop ? "Release emergency stop" : "Activate emergency stop"}</Submit>
+          </ActionForm>
+        ) : (
+          <span className="small ink2">Only people with policies.manage can use this.</span>
+        )}
+      </section>
 
       <Tabs
         current={`/app/policies?view=${view}`}
@@ -77,7 +78,8 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
                   <td>
                     <div className="cell-main">{u.name}</div>
                     <div className="cell-sub">
-                      {u.title}, {u.email}
+                      {u.title ? `${u.title}, ` : ""}
+                      {u.email}
                     </div>
                   </td>
                   <td>{ROLES[u.role]?.name ?? u.role}</td>
@@ -90,12 +92,12 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
       ) : view === "roles" ? (
         <Panel flush note="Roles are defined in code and reviewed like any other change.">
           <div className="table-wrap">
-            <table className="table">
+            <table className="table gov-matrix">
               <thead>
                 <tr>
                   <th>Permission</th>
                   {Object.values(ROLES).map((r) => (
-                    <th key={r.name} style={{ textAlign: "center" }}>
+                    <th key={r.name} className="gov-c">
                       {r.name}
                     </th>
                   ))}
@@ -109,14 +111,14 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
                       <div className="cell-sub">{perm}</div>
                     </td>
                     {Object.values(ROLES).map((r) => (
-                      <td key={r.name} style={{ textAlign: "center" }}>
+                      <td key={r.name} className="gov-c">
                         {r.permissions.includes(perm) ? (
                           <span className="pos" aria-label="Granted">
                             <Icon name="check" size={14} />
                           </span>
                         ) : (
                           <span className="muted" aria-label="Not granted">
-                            —
+                            <span className="sr-only">Not granted</span>
                           </span>
                         )}
                       </td>
@@ -134,106 +136,134 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
               <Notice tone="info">You can view the policy. Changing it needs policies.manage.</Notice>
             </div>
           ) : null}
-          <fieldset disabled={disabled} style={{ border: 0, padding: 0, margin: 0 }}>
-            <div className="grid-2">
-              <Panel title="AI authority">
-                <div style={{ display: "grid", gap: 10 }}>
-                  {([1, 2, 3, 4] as AuthorityLevel[]).map((lvl) => (
-                    <label key={lvl} className="checkline" style={{ alignItems: "flex-start", opacity: lvl === 4 ? 0.6 : 1 }}>
-                      <input type="radio" name="aiAuthorityLevel" value={lvl} defaultChecked={p.aiAuthorityLevel === lvl} disabled={lvl === 4} />
-                      <span>
-                        <span className="strong">
-                          Level {lvl}: {AUTHORITY_LEVELS[lvl].name}
-                        </span>
-                        <br />
-                        <span className="small ink2">{AUTHORITY_LEVELS[lvl].description}</span>
-                      </span>
+          <fieldset disabled={disabled} className="gov-fieldset-reset">
+            <Panel flush>
+              <div className="gov-sections">
+                <section className="gov-section" aria-labelledby="gov-limits">
+                  <div className="gov-section-head">
+                    <h2 className="gov-section-title" id="gov-limits">
+                      Financial limits
+                    </h2>
+                  </div>
+                  <div className="form-grid gov-section-fields">
+                    <label className="field">
+                      <span className="field-label">Maximum unit price</span>
+                      <input className="input" name="maxUnitPrice" type="number" step="0.01" min="0" defaultValue={p.maxUnitPrice ?? ""} placeholder="No ceiling" />
                     </label>
-                  ))}
-                </div>
-              </Panel>
-              <Panel title="Financial limits">
-                <div className="form-grid">
-                  <label className="field">
-                    <span className="field-label">Maximum unit price</span>
-                    <input className="input" name="maxUnitPrice" type="number" step="0.01" min="0" defaultValue={p.maxUnitPrice ?? ""} placeholder="No ceiling" />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Approval needed above</span>
-                    <input className="input" name="approvalThreshold" type="number" min="0" defaultValue={p.approvalThreshold} required />
-                    <span className="field-hint">Annual value; every acceptance needs approval regardless.</span>
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Maximum purchase total</span>
-                    <input className="input" name="maxTotalPurchase" type="number" min="1" defaultValue={p.maxTotalPurchase} required />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Maximum contract value</span>
-                    <input className="input" name="maxContractValue" type="number" min="1" defaultValue={p.maxContractValue} required />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Maximum contract length (months)</span>
-                    <input className="input" name="maxContractMonths" type="number" min="1" max="120" defaultValue={p.maxContractMonths} required />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Delegated rounds</span>
-                    <input className="input" name="delegatedMaxRounds" type="number" min="1" max="10" defaultValue={p.delegatedMaxRounds} required />
-                  </label>
-                </div>
-              </Panel>
-              <Panel title="Terms and suppliers">
-                <div style={{ display: "grid", gap: 12 }}>
-                  <label className="field">
-                    <span className="field-label">Permitted payment terms</span>
-                    <input className="input" name="permittedPaymentTerms" defaultValue={p.permittedPaymentTerms.join(", ")} required />
-                    <span className="field-hint">Comma separated, in the form Net 30.</span>
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Required certifications</span>
-                    <input className="input" name="requiredCertifications" defaultValue={p.requiredCertifications.join(", ")} />
-                  </label>
-                  <label className="checkline">
-                    <input type="checkbox" name="approvedSuppliersOnly" defaultChecked={p.approvedSuppliersOnly} /> Commit only to approved or preferred suppliers
-                  </label>
-                  <div className="field">
-                    <span className="field-label">Channels agents may use</span>
-                    <div className="row" style={{ gap: 16 }}>
-                      {["email", "portal"].map((c) => (
-                        <label key={c} className="checkline">
-                          <input type="checkbox" name="allowedChannels" value={c} defaultChecked={p.allowedChannels.includes(c)} />
-                          {c === "email" ? "Email" : "Supplier portal"}
-                        </label>
-                      ))}
+                    <label className="field">
+                      <span className="field-label">Approval needed above</span>
+                      <input className="input" name="approvalThreshold" type="number" min="0" defaultValue={p.approvalThreshold} required />
+                      <span className="field-hint">Annual value; every acceptance needs approval regardless.</span>
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Maximum purchase total</span>
+                      <input className="input" name="maxTotalPurchase" type="number" min="1" defaultValue={p.maxTotalPurchase} required />
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Maximum contract value</span>
+                      <input className="input" name="maxContractValue" type="number" min="1" defaultValue={p.maxContractValue} required />
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Maximum contract length (months)</span>
+                      <input className="input" name="maxContractMonths" type="number" min="1" max="120" defaultValue={p.maxContractMonths} required />
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Delegated rounds</span>
+                      <input className="input" name="delegatedMaxRounds" type="number" min="1" max="10" defaultValue={p.delegatedMaxRounds} required />
+                    </label>
+                  </div>
+                </section>
+                <section className="gov-section" aria-labelledby="gov-authority">
+                  <div className="gov-section-head">
+                    <h2 className="gov-section-title" id="gov-authority">
+                      AI authority
+                    </h2>
+                  </div>
+                  <div className="gov-list-loose gov-section-fields">
+                    {([1, 2, 3, 4] as AuthorityLevel[]).map((lvl) => (
+                      <label key={lvl} className={`checkline gov-level${lvl === 4 ? " gov-level-off" : ""}`}>
+                        <input type="radio" name="aiAuthorityLevel" value={lvl} defaultChecked={p.aiAuthorityLevel === lvl} disabled={lvl === 4} />
+                        <span>
+                          <span className="gov-level-name">
+                            Level {lvl}: {AUTHORITY_LEVELS[lvl].name}
+                          </span>
+                          <span className="gov-level-desc">{AUTHORITY_LEVELS[lvl].description}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+                <section className="gov-section" aria-labelledby="gov-terms">
+                  <div className="gov-section-head">
+                    <h2 className="gov-section-title" id="gov-terms">
+                      Terms and suppliers
+                    </h2>
+                  </div>
+                  <div className="gov-list-loose gov-section-fields">
+                    <label className="field">
+                      <span className="field-label">Permitted payment terms</span>
+                      <input className="input" name="permittedPaymentTerms" defaultValue={p.permittedPaymentTerms.join(", ")} required />
+                      <span className="field-hint">Comma separated, in the form Net 30.</span>
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Required certifications</span>
+                      <input className="input" name="requiredCertifications" defaultValue={p.requiredCertifications.join(", ")} />
+                    </label>
+                    <label className="checkline">
+                      <input type="checkbox" name="approvedSuppliersOnly" defaultChecked={p.approvedSuppliersOnly} /> Commit only to approved or preferred suppliers
+                    </label>
+                    <div className="field">
+                      <span className="field-label">Channels agents may use</span>
+                      <div className="gov-choices">
+                        {["email", "portal"].map((c) => (
+                          <label key={c} className="checkline">
+                            <input type="checkbox" name="allowedChannels" value={c} defaultChecked={p.allowedChannels.includes(c)} />
+                            {c === "email" ? "Email" : "Supplier portal"}
+                          </label>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Panel>
-              <Panel title="Prohibited clauses" note="Never offered or accepted by an agent; escalated when a supplier proposes them">
-                <div style={{ display: "grid", gap: 8 }}>
-                  {Object.entries(PROHIBITABLE_CLAUSES).map(([k, label]) => (
-                    <label key={k} className="checkline">
-                      <input type="checkbox" name="prohibitedClauses" value={k} defaultChecked={p.prohibitedClauses.includes(k as keyof typeof PROHIBITABLE_CLAUSES)} />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-              </Panel>
-            </div>
-            <Panel title="Supplier scoring weights" note="Relative weights; they do not need to add up to 100" className="mt-4">
-              <div className="grid-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-                {(Object.keys(SCORING_FACTORS) as (keyof typeof SCORING_FACTORS)[]).map((f) => (
-                  <label key={f} className="field">
-                    <span className="field-label">{SCORING_FACTORS[f]}</span>
-                    <input className="input" name={`w_${f}`} type="number" min="0" max="100" defaultValue={p.scoringWeights[f]} />
-                  </label>
-                ))}
+                </section>
+                <section className="gov-section" aria-labelledby="gov-clauses">
+                  <div className="gov-section-head">
+                    <h2 className="gov-section-title" id="gov-clauses">
+                      Prohibited clauses
+                    </h2>
+                    <p className="gov-section-note">Never offered or accepted by an agent; escalated when a supplier proposes them</p>
+                  </div>
+                  <div className="gov-list gov-section-fields">
+                    {Object.entries(PROHIBITABLE_CLAUSES).map(([k, label]) => (
+                      <label key={k} className="checkline">
+                        <input type="checkbox" name="prohibitedClauses" value={k} defaultChecked={p.prohibitedClauses.includes(k as keyof typeof PROHIBITABLE_CLAUSES)} />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </section>
+                <section className="gov-section" aria-labelledby="gov-weights">
+                  <div className="gov-section-head">
+                    <h2 className="gov-section-title" id="gov-weights">
+                      Supplier scoring weights
+                    </h2>
+                    <p className="gov-section-note">Relative weights; they do not need to add up to 100</p>
+                  </div>
+                  <div className="gov-weights gov-section-fields">
+                    {(Object.keys(SCORING_FACTORS) as (keyof typeof SCORING_FACTORS)[]).map((f) => (
+                      <label key={f} className="field">
+                        <span className="field-label">{SCORING_FACTORS[f]}</span>
+                        <input className="input" name={`w_${f}`} type="number" min="0" max="100" defaultValue={p.scoringWeights[f]} />
+                      </label>
+                    ))}
+                  </div>
+                </section>
               </div>
+              {manage ? (
+                <div className="gov-form-actions">
+                  <Submit pendingText="Saving…">Save policy</Submit>
+                </div>
+              ) : null}
             </Panel>
-            {manage ? (
-              <div className="form-actions">
-                <Submit pendingText="Saving…">Save policy</Submit>
-              </div>
-            ) : null}
           </fieldset>
         </ActionForm>
       )}

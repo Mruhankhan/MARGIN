@@ -1,3 +1,7 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
+ * paper: #eeede8 · accent: #1e4636 · display: Newsreader (page titles only) · body: IBM Plex Sans · signature: the decision queue, where every commitment waits for a person
+ * axes: light/roman-serif/cool · posture: Restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S (seven zero figures led an empty workspace), the setup and the decision queue now lead */
 /* Application components. Class names are prefixed by component to avoid specificity fights. */
 
 /* ---------- Shell ---------- */
@@ -7,9 +11,10 @@
   min-height: 100vh;
 }
 .side {
-  position: sticky;
-  top: 0;
-  height: 100vh;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 236px;
+  z-index: var(--z-raised);
   overflow-y: auto;
   border-right: 1px solid var(--line);
   background: var(--paper);
@@ -55,11 +60,16 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  padding: 6px var(--s2);
+  min-height: 32px;
+  padding: var(--s1) var(--s2);
   border-radius: var(--r-sm);
   color: var(--ink-2);
   text-decoration: none;
   font-size: 13.5px;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.side-link:active {
+  background: var(--line);
 }
 .side-link:hover {
   background: var(--sunken);
@@ -81,15 +91,16 @@
   color: var(--ink-2);
   background: var(--sunken);
   border-radius: 10px;
-  padding: 0 6px;
+  padding: 0 var(--s2);
   font-variant-numeric: tabular-nums;
 }
 .side-count[data-tone="warn"] {
   background: var(--copper-tint);
-  color: var(--copper);
+  color: var(--copper-ink);
 }
 
 .main {
+  grid-column: 2;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -97,11 +108,11 @@
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   gap: var(--s3);
-  height: 52px;
+  height: var(--topbar-h);
   padding: 0 var(--s6);
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--paper) 92%, transparent);
@@ -114,16 +125,21 @@
 }
 .topbar-search input {
   width: 100%;
-  height: 32px;
-  padding: 0 var(--s3) 0 30px;
-  border: 1px solid var(--line);
+  height: var(--control-h);
+  padding: 0 var(--s3) 0 var(--s8);
+  border: 1px solid var(--field-edge);
   border-radius: var(--r-sm);
   background: var(--surface);
 }
+.topbar-search input:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+  box-shadow: none;
+}
 .topbar-search svg {
   position: absolute;
-  left: 9px;
-  top: 9px;
+  left: var(--s3);
+  top: 10px;
   color: var(--ink-3);
 }
 .topbar-right {
@@ -134,7 +150,7 @@
 }
 .demo-flag {
   font-size: var(--t-xs);
-  color: var(--copper);
+  color: var(--copper-ink);
   border: 1px solid color-mix(in srgb, var(--copper) 40%, transparent);
   background: var(--copper-tint);
   padding: 2px 8px;
@@ -143,9 +159,9 @@
 }
 .estop-flag {
   font-size: var(--t-xs);
-  color: #fff;
+  color: var(--ink-on-signal);
   background: var(--bad);
-  padding: 3px 9px;
+  padding: var(--s1) var(--s2);
   border-radius: 10px;
   text-decoration: none;
   font-weight: 500;
@@ -163,13 +179,16 @@
   .shell {
     grid-template-columns: 1fr;
   }
+  .main {
+    grid-column: 1;
+  }
   .side {
     position: fixed;
     inset: 0 auto 0 0;
     width: 272px;
-    z-index: 50;
+    z-index: var(--z-modal);
     transform: translateX(-100%);
-    transition: transform 0.2s var(--ease);
+    transition: transform var(--dur-short) var(--ease-out);
     background: var(--paper);
     box-shadow: var(--shadow-pop);
   }
@@ -236,11 +255,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 var(--s3);
+  gap: var(--s2);
+  height: var(--control-h);
+  padding: 0 var(--s4);
   border-radius: var(--r-sm);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-edge);
   background: var(--raised);
   color: var(--ink);
   font-size: 13.5px;
@@ -248,16 +267,23 @@
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 .btn:hover {
   background: var(--surface);
-  border-color: var(--ink-3);
+  border-color: var(--ink-2);
+}
+.btn:active {
+  transform: translateY(1px);
 }
 .btn:disabled,
 .btn[aria-disabled="true"] {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: not-allowed;
+  transform: none;
+}
+.btn[aria-busy="true"] {
+  cursor: progress;
 }
 .btn-primary {
   background: var(--forest);
@@ -287,13 +313,16 @@
   border-color: transparent;
 }
 .btn-sm {
-  height: 26px;
-  padding: 0 var(--s2);
+  height: var(--control-h-sm);
+  padding: 0 var(--s3);
   font-size: var(--t-sm);
 }
 .btn-icon {
-  width: 32px;
+  width: var(--control-h);
   padding: 0;
+}
+.btn-sm.btn-icon {
+  width: var(--control-h-sm);
 }
 .link {
   color: var(--forest-ink);
@@ -316,9 +345,9 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 20px;
-  padding: 0 7px;
+  gap: var(--s1);
+  height: 22px;
+  padding: 0 var(--s2);
   border-radius: var(--r-sm);
   font-size: var(--t-xs);
   font-weight: 500;
@@ -327,17 +356,7 @@
   color: var(--ink-2);
   border: 1px solid transparent;
 }
-.badge::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.85;
-}
-.badge[data-dot="false"]::before {
-  display: none;
-}
+/* Badges carry their state in words; no decorative dot. */
 .badge[data-tone="good"] {
   background: var(--good-tint);
   color: var(--good);
@@ -360,7 +379,7 @@
 }
 .badge[data-tone="copper"] {
   background: var(--copper-tint);
-  color: var(--copper);
+  color: var(--copper-ink);
 }
 .prov {
   display: inline-flex;
@@ -377,7 +396,7 @@
   color: var(--good);
 }
 .prov[data-p="ai_estimate"] {
-  color: var(--copper);
+  color: var(--copper-ink);
 }
 .prov[data-p="missing"] {
   color: var(--ink-3);
@@ -490,7 +509,7 @@ a.metric:hover {
   margin-top: 2px;
 }
 .metric[data-tone="warn"] .metric-value {
-  color: var(--copper);
+  color: var(--copper-ink);
 }
 @media (max-width: 1100px) {
   .metrics {
@@ -501,6 +520,10 @@ a.metric:hover {
   }
   .metric:nth-child(n + 4) {
     border-top: 1px solid var(--line);
+  }
+  /* A lone figure on the last row spans it, so seven figures read 3 + 3 + 1 wide, not an orphan. */
+  .metric:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 600px) {
@@ -515,6 +538,12 @@ a.metric:hover {
   }
   .metric:nth-child(n + 3) {
     border-top: 1px solid var(--line);
+  }
+  .metric:last-child:nth-child(3n + 1) {
+    grid-column: auto;
+  }
+  .metric:last-child:nth-child(2n + 1) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -544,8 +573,6 @@ a.metric:hover {
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   white-space: nowrap;
-  position: sticky;
-  top: 0;
 }
 .table th button {
   all: unset;
@@ -558,7 +585,7 @@ a.metric:hover {
   box-shadow: var(--focus);
 }
 .table td {
-  padding: 9px var(--s3);
+  padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
@@ -611,6 +638,9 @@ a.metric:hover {
 .small {
   font-size: var(--t-sm);
 }
+.score-thin {
+  color: var(--copper-ink);
+}
 .xs {
   font-size: var(--t-xs);
 }
@@ -628,7 +658,7 @@ a.metric:hover {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--s1);
   min-width: 0;
 }
 .field-label {
@@ -644,29 +674,40 @@ a.metric:hover {
 .select,
 .textarea {
   width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line-strong);
+  height: var(--control-h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--field-edge);
   border-radius: var(--r-sm);
   background: var(--raised);
 }
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .textarea {
   height: auto;
-  min-height: 90px;
-  padding: 8px 10px;
+  min-height: 96px;
+  padding: var(--s2) var(--s3);
   resize: vertical;
   line-height: 1.5;
 }
-.input:focus,
-.select:focus,
-.textarea:focus {
-  outline: none;
-  border-color: var(--forest);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest) 18%, transparent);
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.input[aria-invalid="true"],
+.select[aria-invalid="true"],
+.textarea[aria-invalid="true"] {
+  border-color: var(--bad);
 }
 .input-sm,
 .select-sm {
-  height: 28px;
+  height: var(--control-h-sm);
   font-size: var(--t-sm);
 }
 .form-grid {
@@ -765,10 +806,10 @@ a.metric:hover {
 }
 .illustrative {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--s2);
   align-items: center;
   font-size: var(--t-xs);
-  color: var(--copper);
+  color: var(--copper-ink);
 }
 
 /* ---------- Empty state ---------- */
@@ -804,6 +845,7 @@ a.metric:hover {
   margin-bottom: -1px;
   white-space: nowrap;
   font-size: 13.5px;
+  transition: color var(--dur-micro) var(--ease-out);
 }
 .tab[aria-current="page"] {
   color: var(--ink);
@@ -818,7 +860,7 @@ a.metric:hover {
 .dl {
   display: grid;
   grid-template-columns: minmax(110px, 40%) 1fr;
-  gap: 7px var(--s3);
+  gap: var(--s2) var(--s3);
   font-size: 13.5px;
   margin: 0;
 }
@@ -839,7 +881,7 @@ a.metric:hover {
 }
 .timeline li {
   position: relative;
-  padding: 0 0 var(--s4) 22px;
+  padding: 0 0 var(--s4) var(--s6);
 }
 .timeline li::before {
   content: "";
@@ -867,7 +909,7 @@ a.metric:hover {
   background: var(--forest);
 }
 .timeline li[data-kind="warn"]::before {
-  background: var(--copper);
+  background: var(--copper-ink);
 }
 .timeline-title {
   font-size: 13.5px;
@@ -881,23 +923,23 @@ a.metric:hover {
 .scrim {
   position: fixed;
   inset: 0;
-  background: rgb(20 23 25 / 0.32);
-  z-index: 60;
-  animation: fade 0.15s var(--ease);
+  background: var(--scrim);
+  z-index: var(--z-modal);
+  animation: fade var(--dur-micro) var(--ease-out);
 }
 .drawer {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(520px, 100vw);
+  width: min(520px, 100%);
   background: var(--surface);
   border-left: 1px solid var(--line);
   box-shadow: var(--shadow-pop);
-  z-index: 61;
+  z-index: var(--z-modal);
   display: flex;
   flex-direction: column;
-  animation: slide 0.2s var(--ease);
+  animation: slide var(--dur-short) var(--ease-out);
 }
 .drawer-head {
   display: flex;
@@ -916,12 +958,12 @@ a.metric:hover {
   top: 12vh;
   left: 50%;
   transform: translateX(-50%);
-  width: min(640px, calc(100vw - 24px));
+  width: min(640px, calc(100% - var(--s6)));
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-pop);
-  z-index: 61;
+  z-index: var(--z-modal);
   overflow: hidden;
 }
 @keyframes fade {
@@ -962,7 +1004,7 @@ a.metric:hover {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  padding: 7px var(--s3);
+  padding: var(--s2) var(--s3);
   border-radius: var(--r-sm);
   cursor: pointer;
   font-size: 13.5px;
@@ -983,7 +1025,7 @@ a.metric:hover {
   display: grid;
   grid-template-columns: 22px 1fr;
   gap: var(--s2);
-  padding: 6px 0;
+  padding: var(--s1) 0;
   font-size: 13.5px;
   counter-increment: step;
 }
@@ -1001,7 +1043,7 @@ a.metric:hover {
 }
 .steps li[data-status="needs_input"]::before {
   background: var(--copper-tint);
-  color: var(--copper);
+  color: var(--copper-ink);
 }
 .kbd {
   font-size: var(--t-xs);
@@ -1097,7 +1139,7 @@ a.metric:hover {
   display: flex;
   justify-content: space-between;
   gap: var(--s3);
-  padding: 6px 0;
+  padding: var(--s2) 0;
   border-bottom: 1px solid var(--line);
   font-size: 13.5px;
 }
@@ -1110,6 +1152,25 @@ a.metric:hover {
 }
 
 /* ---------- Charts ---------- */
+.chart-frame {
+  margin: 0;
+  position: relative;
+}
+.chart-frame-tools {
+  margin-bottom: var(--s2);
+}
+/* When the chart has a legend, the table toggle shares the legend's row. */
+.chart-frame:has(.legend) .chart-frame-tools {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+.chart-frame:has(.legend) .legend {
+  min-height: var(--control-h-sm);
+  align-items: center;
+  padding-right: 7.5rem;
+}
 .chart {
   width: 100%;
   display: block;
@@ -1140,7 +1201,7 @@ a.metric:hover {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  margin-right: 6px;
+  margin-right: var(--s2);
   vertical-align: -1px;
 }
 .chart-tip {
@@ -1150,10 +1211,10 @@ a.metric:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   box-shadow: var(--shadow-pop);
-  padding: 6px 9px;
+  padding: var(--s1) var(--s2);
   font-size: var(--t-sm);
   white-space: nowrap;
-  z-index: 5;
+  z-index: var(--z-tooltip);
 }
 .meter {
   height: 6px;
@@ -1256,7 +1317,7 @@ a.metric:hover {
 }
 .chip-row {
   display: flex;
-  gap: 6px;
+  gap: var(--s2);
   flex-wrap: wrap;
 }
 .chip {
@@ -1290,14 +1351,14 @@ a.chip:hover,
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 80;
+  z-index: var(--z-toast);
   background: var(--ink);
   color: var(--ink-inverse);
-  padding: 10px 16px;
+  padding: var(--s3) var(--s4);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-pop);
   font-size: 13.5px;
-  max-width: min(560px, calc(100vw - 24px));
+  max-width: min(560px, calc(100% - var(--s6)));
 }
 
 /* ---------- User menu ---------- */
@@ -1313,16 +1374,16 @@ a.chip:hover,
 .user-menu-pop {
   position: absolute;
   right: 0;
-  top: 38px;
+  top: 44px;
   width: 300px;
-  z-index: 30;
+  z-index: var(--z-dropdown);
   box-shadow: var(--shadow-pop);
 }
 .user-option {
   width: 100%;
   justify-content: space-between;
   height: auto;
-  padding: 6px 8px;
+  padding: var(--s2);
 }
 
 /* ---------- Loading ---------- */

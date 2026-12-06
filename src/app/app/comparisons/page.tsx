@@ -1,3 +1,4 @@
+import "@/styles/screens/sourcing.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listEvents, compareEvent } from "@/server/services/procurement";
@@ -25,6 +26,7 @@ export default async function ComparisonsPage() {
             Record supplier proposals on a sourcing event and they will be compared here.
           </Empty>
         ) : (
+          <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
@@ -51,14 +53,15 @@ export default async function ComparisonsPage() {
                       <StatusBadge status={e.status} />
                     </td>
                     <td className="r">{c.rows.length}</td>
-                    <td>{top?.supplierName ?? "—"}</td>
-                    <td className="r">{Number.isFinite(lowest) ? usd(lowest) : "—"}</td>
+                    <td>{top?.supplierName ?? <span className="src-none">Not ranked</span>}</td>
+                    <td className="r">{Number.isFinite(lowest) ? usd(lowest) : <span className="src-none">Incomplete</span>}</td>
                     <td className="r hide-sm">{c.rows.reduce((a, r) => a + r.issues.length, 0)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          </div>
         )}
       </Panel>
     </>

@@ -1,3 +1,4 @@
+import "@/styles/screens/workspace.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { can } from "@/server/services/context";
@@ -32,27 +33,25 @@ export default async function SetupPage() {
       ) : null}
       <div className="grid-main-aside">
         <Panel title="Setup steps" flush>
-          <ol className="list-plain list-rows">
+          <ol className="list-plain list-rows ws-steps">
             {steps.map((s) => (
-              <li key={s.title}>
-                <div className="row-between" style={{ alignItems: "flex-start", gap: 16 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="strong">{s.title}</div>
-                    <div className="small ink2">{s.body}</div>
-                  </div>
-                  {s.done ? (
-                    <Badge tone="good">Done</Badge>
-                  ) : (
-                    <Link className="btn btn-sm" href={s.href}>
-                      {s.cta}
-                    </Link>
-                  )}
+              <li key={s.title} className={s.done ? "ws-step ws-step-done" : "ws-step"}>
+                <div className="ws-step-body">
+                  <div className="ws-step-title">{s.title}</div>
+                  <div className="small ink2">{s.body}</div>
                 </div>
+                {s.done ? (
+                  <Badge tone="good">Done</Badge>
+                ) : (
+                  <Link className="btn btn-sm" href={s.href}>
+                    {s.cta}
+                  </Link>
+                )}
               </li>
             ))}
           </ol>
           {admin && !org.onboarding_completed_at ? (
-            <div style={{ padding: "12px 16px" }}>
+            <div className="ws-setup-finish">
               <ActionForm action={completeSetupAction} inline>
                 <Submit variant={remaining ? "ghost" : "primary"}>{remaining ? "Hide this checklist" : "Finish setup"}</Submit>
               </ActionForm>

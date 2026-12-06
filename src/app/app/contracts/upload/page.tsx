@@ -1,3 +1,4 @@
+import "@/styles/screens/intel.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { can } from "@/server/services/context";
@@ -25,12 +26,12 @@ export default async function UploadContractPage() {
   return (
     <>
       <PageHeader title="Upload contract" crumbs={crumbs} sub="PDF, DOCX or TXT up to 4 MB. The original file is kept with the contract. Margin extracts the text, splits it into clauses and checks each one against your policy." />
-      <Panel>
+      <Panel className="int-form">
         <ActionForm action={uploadContractAction}>
           <div className="form-grid">
             <label className="field span-2">
               <span className="field-label">File</span>
-              <input className="input" style={{ paddingTop: 5 }} type="file" name="file" accept=".pdf,.docx,.txt,.md" required />
+              <input className="input int-file" type="file" name="file" accept=".pdf,.docx,.txt,.md" required />
               <span className="field-hint">Scanned PDFs without a text layer can&apos;t be read yet; upload a text-based version.</span>
             </label>
             <label className="field">
@@ -62,7 +63,7 @@ export default async function UploadContractPage() {
               <input className="input" type="number" name="value" min="0" step="any" />
             </label>
           </div>
-          <div className="mt-4">
+          <div className="int-form-notice">
             <Notice tone="info">Document text is treated as data. If it contains instructions addressed to an AI, they are ignored and flagged for review.</Notice>
           </div>
           <div className="form-actions">

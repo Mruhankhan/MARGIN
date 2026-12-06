@@ -1,3 +1,4 @@
+import "@/styles/screens/governance.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listRequests } from "@/server/services/procurement";
@@ -67,8 +68,8 @@ export default async function RequestsPage() {
                 ),
                 department: r.department,
                 quantity: `${num(r.quantity)} ${r.unit}${r.recurrence !== "one_time" ? ` / ${r.recurrence}` : ""}`,
-                budget: usd(r.budget_total),
-                needed: fmtDate(r.needed_by),
+                budget: r.budget_total != null ? usd(r.budget_total) : <span className="muted">Not set</span>,
+                needed: r.needed_by ? fmtDate(r.needed_by) : <span className="muted">Not set</span>,
                 status: <StatusBadge status={r.status} />,
                 created: (
                   <span className="small ink2">

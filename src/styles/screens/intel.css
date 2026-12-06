@@ -1,0 +1,195 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full · group: intel */
+
+/* Shared helpers for the intel screens: contracts, opportunities, market, reports, integrations. */
+.int-col {
+  min-width: 0;
+}
+.int-after {
+  margin-top: var(--s4);
+}
+.int-after > .metrics {
+  margin-bottom: 0;
+}
+
+/* ---------- Dated lists (deadlines, milestones) ---------- */
+.int-dated > li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--s3);
+  align-items: baseline;
+}
+.int-date {
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.int-dated-title {
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+.int-dated-sub {
+  display: inline-block;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.int-dated-sub:hover {
+  color: var(--forest-ink);
+  text-decoration: underline;
+}
+.int-dated-sub:active {
+  color: var(--ink);
+}
+.int-dated-sub:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+/* ---------- Contract record ---------- */
+.int-full-text {
+  max-height: none;
+}
+.int-notice-date {
+  color: var(--copper-ink);
+  font-weight: 600;
+}
+.int-missing {
+  margin: 0;
+  padding-left: var(--s4);
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.int-missing li + li {
+  margin-top: var(--s1);
+}
+.int-aside-note {
+  font-size: var(--t-xs);
+  color: var(--ink-3);
+  max-width: 44ch;
+}
+
+/* ---------- Upload form ---------- */
+.int-form {
+  max-width: 760px;
+}
+.int-file {
+  padding-top: var(--s1);
+  cursor: pointer;
+}
+/* Repeats the app.css input states so the file field keeps them whatever loads first. */
+.int-file:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -2px;
+}
+.int-file:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.int-form-notice {
+  margin-top: var(--s4);
+}
+
+/* ---------- Opportunity record ---------- */
+.int-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.int-compare > div {
+  padding-top: var(--s3);
+  min-width: 0;
+}
+.int-compare > div + div {
+  padding-left: var(--s4);
+  border-left: 1px solid var(--line);
+}
+.int-compare > div:first-child {
+  padding-right: var(--s4);
+}
+.int-evidence-label {
+  width: 40%;
+  color: var(--ink-2);
+}
+.int-figure-label {
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.int-figure + .int-figure {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.int-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* ---------- Market ---------- */
+.int-group-start td {
+  border-top: 1px solid var(--line-strong);
+}
+.int-group-start:first-child td {
+  border-top: 0;
+}
+
+/* ---------- Reports ---------- */
+.int-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4);
+  align-items: start;
+}
+.int-trio > .panel + .panel {
+  margin-top: 0;
+}
+@media (max-width: 1100px) {
+  .int-trio {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Integrations ---------- */
+.int-mailbox {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.int-mailbox-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.int-error {
+  color: var(--bad);
+}
+.int-connect {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.int-status-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .int-compare {
+    grid-template-columns: 1fr;
+  }
+  .int-compare > div + div {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    margin-top: var(--s3);
+  }
+}

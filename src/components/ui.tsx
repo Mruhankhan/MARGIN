@@ -225,7 +225,7 @@ export function Dl({ items }: { items: [ReactNode, ReactNode][] }) {
       {items.map(([k, v], i) => (
         <div key={i} style={{ display: "contents" }}>
           <dt>{k}</dt>
-          <dd>{v ?? "—"}</dd>
+          <dd>{v ?? "Not set"}</dd>
         </div>
       ))}
     </dl>
@@ -259,7 +259,7 @@ export function ScoreCell({ score, coverage }: { score: number | null; coverage:
   return (
     <span title={`Based on ${Math.round(coverage * 100)}% of weighted factors`}>
       <span className="tnum strong">{Math.round(score)}</span>
-      {coverage < 0.6 ? <span className="xs" style={{ color: "var(--copper)" }}> thin data</span> : null}
+      {coverage < 0.6 ? <span className="xs score-thin"> thin data</span> : null}
     </span>
   );
 }

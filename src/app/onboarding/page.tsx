@@ -16,20 +16,20 @@ export default async function OnboardingPage() {
       side={
         <>
           <h2>Tell Margin about your company.</h2>
-          <p className="mt-3" style={{ color: "#b5bab4", maxWidth: "40ch" }}>
+          <p className="auth-side-copy">
             The limits you set here apply from the first request. Anything above the approval threshold waits for a person whose approval limit covers it. You can change all of it later under Policies.
           </p>
         </>
       }
     >
-      <h1 className="display" style={{ fontSize: 30, fontWeight: 400, marginBottom: 6 }}>
+      <h1 className="auth-title">
         Create your organization
       </h1>
-      <p className="small ink2" style={{ marginBottom: 20 }}>
+      <p className="auth-sub">
         Signed in as {session.account.email}. You’ll be this organization’s administrator.
       </p>
       {existing.length ? (
-        <div className="notice" style={{ marginBottom: 16 }}>
+        <div className="notice">
           You already belong to {existing.map((m) => m.org_name).join(", ")}.{" "}
           <Link className="link" href="/select-organization">
             Open an existing organization
@@ -38,8 +38,8 @@ export default async function OnboardingPage() {
         </div>
       ) : null}
       <ActionForm action={createOrganizationAction} className="stack">
-        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="small strong" style={{ marginBottom: 8 }}>
+        <fieldset className="stack fieldset-plain">
+          <legend className="fieldset-legend">
             Company
           </legend>
           <label className="field">
@@ -56,7 +56,7 @@ export default async function OnboardingPage() {
               ))}
             </select>
           </label>
-          <div className="grid-2" style={{ gap: 12 }}>
+          <div className="grid-2">
             <label className="field">
               <span className="field-label">Company size</span>
               <select className="select" name="companySize" defaultValue="">
@@ -82,8 +82,8 @@ export default async function OnboardingPage() {
             <input className="input" name="title" maxLength={80} autoComplete="organization-title" />
           </label>
         </fieldset>
-        <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="small strong" style={{ marginBottom: 8 }}>
+        <fieldset className="stack fieldset-plain">
+          <legend className="fieldset-legend">
             Spending limits
           </legend>
           <label className="field">
@@ -91,7 +91,7 @@ export default async function OnboardingPage() {
             <input className="input" name="approvalThreshold" type="number" min={0} step="1" defaultValue={5000} required />
             <span className="field-hint">Requests and orders at or below this are approved automatically and recorded. Above it, a person must approve.</span>
           </label>
-          <div className="grid-2" style={{ gap: 12 }}>
+          <div className="grid-2">
             <label className="field">
               <span className="field-label">Largest single purchase (USD)</span>
               <input className="input" name="maxTotalPurchase" type="number" min={1} step="1" defaultValue={100000} required />

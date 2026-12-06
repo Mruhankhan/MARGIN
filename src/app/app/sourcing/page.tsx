@@ -1,3 +1,4 @@
+import "@/styles/screens/sourcing.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listEvents } from "@/server/services/procurement";
@@ -61,7 +62,7 @@ export default async function SourcingPage() {
                     {e.responses} of {e.invited}
                   </span>
                 ),
-                due: fmtDate(e.response_due),
+                due: e.response_due ? fmtDate(e.response_due) : <span className="src-none">Not set</span>,
                 created: relative(e.created_at),
               },
             }))}

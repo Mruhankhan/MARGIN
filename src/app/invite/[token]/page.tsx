@@ -26,7 +26,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
   if (inv.status !== "valid") {
     return (
       <AuthFrame side={<h2>Invitation</h2>}>
-        <h1 className="display" style={{ fontSize: 30, fontWeight: 400, marginBottom: 12 }}>
+        <h1 className="auth-title">
           {inv.status === "expired" ? "This invitation has expired" : inv.status === "accepted" ? "This invitation has been used" : inv.status === "revoked" ? "This invitation was withdrawn" : "Invitation not found"}
         </h1>
         <p className="small ink2">
@@ -52,20 +52,20 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
       side={
         <>
           <h2>You’ve been invited to {inv.orgName}.</h2>
-          <p className="mt-3" style={{ color: "#b5bab4", maxWidth: "40ch" }}>
+          <p className="auth-side-copy">
             {inv.inviter} invited you to join as {inv.roleName}. Your role decides what you can see and approve.
           </p>
         </>
       }
     >
-      <h1 className="display" style={{ fontSize: 30, fontWeight: 400, marginBottom: 6 }}>
+      <h1 className="auth-title">
         Join {inv.orgName}
       </h1>
-      <p className="small ink2" style={{ marginBottom: 20 }}>
+      <p className="auth-sub">
         This invitation is for <strong>{inv.email}</strong>. Sign in with the Google account for that address. It expires {new Date(inv.expiresAt!).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.
       </p>
       {message ? (
-        <div className="notice" data-tone="bad" role="alert" style={{ marginBottom: 16 }}>
+        <div className="notice" data-tone="bad" role="alert">
           {message}
           {session && !signedInAsInvitee ? ` You’re signed in as ${session.account.email}.` : ""}
         </div>
@@ -73,21 +73,21 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
       {signedInAsInvitee ? (
         <form action={acceptInvitationAction}>
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="btn btn-primary" style={{ width: "100%" }}>
+          <button type="submit" className="btn btn-primary btn-block">
             Accept and join {inv.orgName}
           </button>
         </form>
       ) : (
         <>
           {!configured ? (
-            <div className="notice" data-tone="bad" role="alert" style={{ marginBottom: 16 }}>
+            <div className="notice" data-tone="bad" role="alert">
               {AUTH_ERRORS.not_configured}
             </div>
           ) : null}
           <GoogleButton invite={token} hint={inv.email} disabled={!configured} label="Accept with Google" />
           {session ? (
             <form action="/auth/signout" method="post" className="mt-3">
-              <button type="submit" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0 }}>
+              <button type="submit" className="btn btn-ghost btn-sm btn-inline">
                 Sign out of {session.account.email} first
               </button>
             </form>

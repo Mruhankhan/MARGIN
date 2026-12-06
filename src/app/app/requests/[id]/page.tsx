@@ -1,3 +1,4 @@
+import "@/styles/screens/governance.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getRequest } from "@/server/services/procurement";
@@ -54,8 +55,8 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                 ["Category", r.category],
                 ["Department", r.department],
                 ["Quantity", `${num(r.quantity)} ${r.unit}${r.recurrence !== "one_time" ? ` every ${r.recurrence}` : ", one time"}`],
-                ["Needed by", fmtDate(r.needed_by)],
-                ["Delivery location", r.delivery_location],
+                ["Needed by", r.needed_by ? fmtDate(r.needed_by) : "Not set"],
+                ["Delivery location", r.delivery_location || "Not set"],
                 ["Budget", r.budget_total != null ? `${usd(r.budget_total)} (internal, not shared with suppliers)` : "Not set"],
                 ["Maximum lead time", r.max_lead_time_days ? `${r.max_lead_time_days} days` : "Not set"],
                 ["Required certifications", r.certs.length ? r.certs.join(", ") : "None"],
@@ -63,15 +64,13 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
             />
             {r.specifications ? (
               <>
-                <h3 className="small strong mt-4">Specifications</h3>
-                <p className="mt-1" style={{ whiteSpace: "pre-wrap" }}>
-                  {r.specifications}
-                </p>
+                <h3 className="gov-subhead">Specifications</h3>
+                <p className="mt-1 gov-prewrap">{r.specifications}</p>
               </>
             ) : null}
             {r.description ? (
               <>
-                <h3 className="small strong mt-4">Context</h3>
+                <h3 className="gov-subhead">Context</h3>
                 <p className="mt-1 ink2">{r.description}</p>
               </>
             ) : null}
@@ -98,7 +97,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                       <td>
                         <StatusBadge status={e.status} />
                       </td>
-                      <td>{fmtDate(e.response_due)}</td>
+                      <td className="tnum">{e.response_due ? fmtDate(e.response_due) : <span className="muted">Not set</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -109,34 +108,34 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </Panel>
           {negotiations.length ? (
             <Panel title="Negotiations" flush>
-              <ul className="list-plain list-rows">
-                {negotiations.map((n) => (
-                  <li key={n.id} className="row-between">
-                    <Link className="strong link-quiet" href={`/app/negotiations/${n.id}`}>
-                      {n.supplier_name}, {n.reference}
-                    </Link>
-                    <StatusBadge status={n.status} />
-                  </li>
-                ))}
-              </ul>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Supplier</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {negotiations.map((n) => (
+                    <tr key={n.id}>
+                      <td>
+                        <Link className="cell-main link-quiet" href={`/app/negotiations/${n.id}`}>
+                          {n.supplier_name}, {n.reference}
+                        </Link>
+                      </td>
+                      <td>
+                        <StatusBadge status={n.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </Panel>
           ) : null}
         </div>
         <div className="stack">
-          <Panel title="Line items" flush>
-            <ul className="list-plain list-rows">
-              {items.map((i) => (
-                <li key={i.id}>
-                  <div className="strong">{i.name}</div>
-                  <div className="small ink2">
-                    {num(i.quantity)} {i.unit}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Panel>
           <Panel title="Approval">
-            <p className="small ink2">
+            <p className="gov-approval-state" data-state={r.status === "pending_approval" ? "pending" : undefined}>
               {r.status === "pending_approval"
                 ? "Waiting for someone whose approval limit covers the estimated value. Sourcing can start once it's approved."
                 : r.status === "rejected"
@@ -146,12 +145,14 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                     : "Approved under your organization's rules."}
             </p>
             {r.approval_id && r.status === "pending_approval" ? (
-              <Link className="link small" href={`/app/approvals?focus=${r.approval_id}`}>
-                Open the approval
-              </Link>
+              <p className="mt-2">
+                <Link className="link small" href={`/app/approvals?focus=${r.approval_id}`}>
+                  Open the approval
+                </Link>
+              </p>
             ) : null}
             {can(ctx, "requests.create") && (r.requester_id === ctx.userId || can(ctx, "sourcing.manage")) ? (
-              <div className="row mt-3" style={{ gap: 8, flexWrap: "wrap" }}>
+              <div className="gov-approval-actions">
                 {!["awarded", "closed", "cancelled"].includes(r.status) ? (
                   <ActionForm action={setRequestStatusAction} inline confirm="Cancel this request? Any pending approval is withdrawn.">
                     <input type="hidden" name="id" value={r.id} />
@@ -176,9 +177,29 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               </div>
             ) : null}
           </Panel>
+          <Panel title="Line items" flush>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th className="r">Quantity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((i) => (
+                  <tr key={i.id}>
+                    <td className="cell-main">{i.name}</td>
+                    <td className="r">
+                      {num(i.quantity)} {i.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
           <Panel title="History" flush>
             {history.length ? (
-              <ul className="timeline" style={{ padding: "16px 16px 0" }}>
+              <ul className="timeline gov-timeline">
                 {history.map((h) => (
                   <li key={h.id} data-kind={h.actor_type === "agent" ? "agent" : undefined}>
                     <div className="timeline-title">{actionLabel(h.action)}</div>

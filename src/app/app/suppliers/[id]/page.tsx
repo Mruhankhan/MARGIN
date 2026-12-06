@@ -1,3 +1,4 @@
+import "@/styles/screens/suppliers.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getSupplier } from "@/server/services/suppliers";
@@ -6,7 +7,7 @@ import { listInbound } from "@/server/services/mail";
 import { can } from "@/server/services/context";
 import { usd, pct, num } from "@/shared/money";
 import { fmtDate, relative } from "@/shared/dates";
-import { PageHeader, Panel, StatusBadge, RiskBadge, Provenance, Dl, Empty, Tabs, Notice, Badge, Meter, statusLabel } from "@/components/ui";
+import { PageHeader, Panel, StatusBadge, RiskBadge, Provenance, Dl, Empty, Tabs, Notice, Badge, Meter, Metrics, Metric, statusLabel } from "@/components/ui";
 import { ActionForm, Submit, Reveal } from "@/components/client/action-form";
 import { Sparkline } from "@/components/client/charts";
 import { loadOr404 } from "@/components/server/load";
@@ -50,7 +51,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         title={s.name}
         crumbs={[{ href: "/app/suppliers", label: "Suppliers" }]}
         sub={
-          <span className="row wrap" style={{ gap: 8 }}>
+          <span className="sup-head-meta">
             <StatusBadge status={s.status} />
             <RiskBadge risk={s.risk} />
             {s.payment_hold ? <Badge tone="bad">Payment hold</Badge> : null}
@@ -58,7 +59,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               {[s.city, s.country].filter(Boolean).join(", ")}
               {s.website ? (
                 <>
-                  {", "}
+                  {s.city || s.country ? ", " : null}
                   <a className="link" href={s.website} rel="noopener noreferrer nofollow" target="_blank">
                     {s.website.replace(/^https?:\/\//, "")}
                   </a>
@@ -76,46 +77,66 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         }
       />
       {s.payment_hold ? (
-        <div className="mb-4">
+        <div className="sup-hold">
           <Notice tone="bad" title="Payment details changed recently">
             Payments and new commitments to this supplier are blocked until a second person verifies the change by phone, using a number already on file. Do not use contact details from the request itself.
+            {can(ctx, "suppliers.payment_details") ? (
+              <ActionForm action={verifyPaymentDetailsAction} confirm="Confirm you verified the new bank details by phone using a number already on file." className="sup-hold-form">
+                <input type="hidden" name="id" value={s.id} />
+                <p className="small">Verify only after calling the supplier on a number from your records. The person who changed the details cannot verify them.</p>
+                <Submit>I verified the change</Submit>
+              </ActionForm>
+            ) : null}
           </Notice>
         </div>
       ) : null}
 
       {s.archived_at ? (
-        <div className="mb-4">
+        <div className="sup-notice-gap">
           <Notice tone="warn" title={`Archived ${fmtDate(s.archived_at)}`}>
             This supplier is hidden from lists and can&apos;t be invited to new sourcing events. Its history, orders and contracts are kept.
           </Notice>
         </div>
       ) : null}
       {unlinkedEmail.length ? (
-        <div className="mb-4">
+        <div className="sup-notice-gap">
           <Panel title="Email from this supplier" note="Not part of an open negotiation or RFQ. Review it here." flush>
             <ul className="list-plain list-rows">
               {unlinkedEmail.map((e) => (
                 <li key={e.id}>
-                  <div className="row-between" style={{ gap: 8, flexWrap: "wrap" }}>
+                  <div className="sup-mail-head">
                     <span className="strong">{e.subject || "(no subject)"}</span>
                     <span className="xs muted">
                       {e.from_address}, {fmtDateTime(e.received_at)}
                     </span>
                   </div>
-                  {e.sender_verified ? null : <Badge tone="bad">Unverified sender</Badge>}
-                  <div className="small mt-2" style={{ whiteSpace: "pre-wrap", maxHeight: 200, overflow: "auto" }}>{e.body}</div>
-                  {can(ctx, "negotiations.manage") ? (
-                    <ActionForm action={dismissInboundAction} inline>
-                      <input type="hidden" name="inboundId" value={e.id} />
-                      <Submit size="sm" variant="ghost">Mark as reviewed</Submit>
-                    </ActionForm>
-                  ) : null}
+                  <div className="sup-mail-body">{e.body}</div>
+                  <div className="sup-mail-actions">
+                    {e.sender_verified ? null : <Badge tone="bad">Unverified sender</Badge>}
+                    {can(ctx, "negotiations.manage") ? (
+                      <ActionForm action={dismissInboundAction} inline>
+                        <input type="hidden" name="inboundId" value={e.id} />
+                        <Submit size="sm" variant="ghost">Mark as reviewed</Submit>
+                      </ActionForm>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>
           </Panel>
         </div>
       ) : null}
+
+      <Metrics cols={4}>
+        <Metric label="Spend, 12 months" value={<span className="tnum">{usd(spend)}</span>} />
+        <Metric
+          label="On time, last 3 periods"
+          value={onTime != null ? <span className="tnum">{pct(onTime, 0)}</span> : "Not available"}
+          foot={d.performance.length ? <Sparkline values={d.performance.map((p) => p.on_time_rate)} label="On-time rate trend" min={0.6} max={1} /> : null}
+        />
+        <Metric label="Lead time" value={s.lead_time_days != null ? <span className="tnum">{s.lead_time_days} days</span> : "Not set"} />
+        <Metric label="Minimum order" value={s.min_order_qty != null ? <span className="tnum">{num(s.min_order_qty)}</span> : "Not set"} />
+      </Metrics>
 
       <Tabs
         current={`${base}?tab=${tab}`}
@@ -134,49 +155,48 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               <Panel
                 title="Evaluation"
                 note={d.score.total != null ? `Based on ${Math.round(d.score.coverage * 100)}% of weighted factors. Missing factors are excluded, not guessed.` : "Not enough facts to score this supplier."}
-                actions={d.score.total != null ? <span className="price-big">{Math.round(d.score.total)}</span> : null}
+                actions={d.score.total != null ? <span className="sup-score">{Math.round(d.score.total)}</span> : null}
+                flush
               >
                 {d.score.lowConfidence ? (
-                  <div className="mb-4">
+                  <div className="sup-pad">
                     <Notice tone="warn">This score rests on thin or unverified data. Treat it as a lead, not a judgment.</Notice>
                   </div>
                 ) : null}
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Factor</th>
-                      <th className="r">Weight</th>
-                      <th>Value</th>
-                      <th>Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.score.factors.map((f) => (
-                      <tr key={f.factor}>
-                        <td>{f.label}</td>
-                        <td className="r">{f.weight}</td>
-                        <td style={{ minWidth: 120 }}>
-                          {f.value != null ? (
-                            <div className="row">
-                              <span className="tnum" style={{ width: 26 }}>
-                                {Math.round(f.value)}
-                              </span>
-                              <div style={{ flex: 1 }}>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Factor</th>
+                        <th className="r">Weight</th>
+                        <th>Value</th>
+                        <th>Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.score.factors.map((f) => (
+                        <tr key={f.factor}>
+                          <td>{f.label}</td>
+                          <td className="r tnum">{f.weight}</td>
+                          <td>
+                            {f.value != null ? (
+                              <div className="sup-factor">
+                                <span className="sup-factor-num">{Math.round(f.value)}</span>
                                 <Meter value={f.value / 100} label={f.label} />
                               </div>
-                            </div>
-                          ) : (
-                            <span className="muted">No data</span>
-                          )}
-                        </td>
-                        <td>
-                          <Provenance p={f.provenance} source={f.source} />
-                          {f.source ? <div className="xs muted">{f.source}</div> : null}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                            ) : (
+                              <span className="muted">No data</span>
+                            )}
+                          </td>
+                          <td>
+                            <Provenance p={f.provenance} source={f.source} />
+                            {f.source ? <div className="xs muted">{f.source}</div> : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </Panel>
               <Panel title="Certifications" flush>
                 {d.certifications.length ? (
@@ -205,7 +225,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                     ))}
                   </ul>
                 ) : (
-                  <Empty title="No certifications on file" />
+                  <Empty title="No certifications on file">Certifications appear here with their source and expiry date.</Empty>
                 )}
               </Panel>
               <Panel title="Products and list prices" flush>
@@ -235,7 +255,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                     </tbody>
                   </table>
                 ) : (
-                  <Empty title="No products recorded" />
+                  <Empty title="No products recorded">Products this supplier offers appear here with their list price and source.</Empty>
                 )}
               </Panel>
             </>
@@ -264,101 +284,105 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                   ))}
                 </ul>
               ) : (
-                <Empty title="No history yet" />
+                <Empty title="No history yet">Notes, orders, negotiations and agent actions with this supplier appear here, newest first.</Empty>
               )}
             </Panel>
           ) : null}
 
           {tab === "orders" ? (
             <>
-              <Panel title="Delivery performance" note="Monthly on-time rate and defect rate">
+              <Panel title="Delivery performance" note="Monthly on-time rate and defect rate" flush>
                 {d.performance.length ? (
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Period</th>
-                        <th className="r">Orders</th>
-                        <th className="r">On time</th>
-                        <th className="r">Defects</th>
-                        <th className="r">Response time</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...d.performance].reverse().map((p) => (
-                        <tr key={p.period}>
-                          <td>{p.period}</td>
-                          <td className="r">{p.orders}</td>
-                          <td className="r">{pct(p.on_time_rate, 0)}</td>
-                          <td className="r">{pct(p.defect_rate, 1)}</td>
-                          <td className="r">{p.responsiveness_hours != null ? `${p.responsiveness_hours} h` : "—"}</td>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Period</th>
+                          <th className="r">Orders</th>
+                          <th className="r">On time</th>
+                          <th className="r">Defects</th>
+                          <th className="r">Response time</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {[...d.performance].reverse().map((p) => (
+                          <tr key={p.period}>
+                            <td>{p.period}</td>
+                            <td className="r tnum">{p.orders}</td>
+                            <td className="r tnum">{pct(p.on_time_rate, 0)}</td>
+                            <td className="r tnum">{pct(p.defect_rate, 1)}</td>
+                            <td className="r tnum">{p.responsiveness_hours != null ? `${p.responsiveness_hours} h` : <span className="muted">Not available</span>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : (
-                  <Empty title="No delivery records" />
+                  <Empty title="No delivery records">Monthly on-time and defect rates appear here once deliveries are recorded against this supplier&apos;s orders.</Empty>
                 )}
               </Panel>
               <Panel title="Purchase orders" flush>
                 {d.orders.length ? (
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>PO</th>
-                        <th>Item</th>
-                        <th className="r">Quantity</th>
-                        <th className="r">Unit price</th>
-                        <th className="r">Total</th>
-                        <th>Ordered</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.orders.map((o) => (
-                        <tr key={o.id}>
-                          <td className="cell-main">{o.po_number}</td>
-                          <td>
-                            {o.item}
-                            <div className="cell-sub">{o.department}</div>
-                          </td>
-                          <td className="r">{num(o.quantity)}</td>
-                          <td className="r">{usd(o.unit_price, { cents: true })}</td>
-                          <td className="r">{usd(o.total)}</td>
-                          <td>{fmtDate(o.ordered_on)}</td>
-                          <td>
-                            <StatusBadge status={o.status} />
-                            {can(ctx, "sourcing.manage") && ["issued", "partially_delivered"].includes(o.status) ? (
-                              <Reveal label="Record delivery" size="sm" variant="ghost">
-                                <ActionForm action={recordDeliveryAction} className="stack">
-                                  <input type="hidden" name="poId" value={o.id} />
-                                  <label className="field">
-                                    <span className="field-label">Received on</span>
-                                    <input className="input" type="date" name="deliveredDate" required max={new Date().toISOString().slice(0, 10)} />
-                                  </label>
-                                  <label className="field">
-                                    <span className="field-label">Quantity received</span>
-                                    <input className="input" type="number" name="quantity" min="0" step="any" required />
-                                  </label>
-                                  <label className="field">
-                                    <span className="field-label">Defective units</span>
-                                    <input className="input" type="number" name="defects" min="0" step="any" defaultValue={0} />
-                                  </label>
-                                  <div>
-                                    <Submit size="sm" variant="default">Save delivery</Submit>
-                                  </div>
-                                </ActionForm>
-                              </Reveal>
-                            ) : null}
-                          </td>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>PO</th>
+                          <th>Item</th>
+                          <th className="r">Quantity</th>
+                          <th className="r">Unit price</th>
+                          <th className="r">Total</th>
+                          <th>Ordered</th>
+                          <th>Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {d.orders.map((o) => (
+                          <tr key={o.id}>
+                            <td className="cell-main">{o.po_number}</td>
+                            <td>
+                              {o.item}
+                              <div className="cell-sub">{o.department}</div>
+                            </td>
+                            <td className="r tnum">{num(o.quantity)}</td>
+                            <td className="r tnum">{usd(o.unit_price, { cents: true })}</td>
+                            <td className="r tnum">{usd(o.total)}</td>
+                            <td>{fmtDate(o.ordered_on)}</td>
+                            <td>
+                              <StatusBadge status={o.status} />
+                              {can(ctx, "sourcing.manage") && ["issued", "partially_delivered"].includes(o.status) ? (
+                                <Reveal label="Record delivery" size="sm" variant="ghost">
+                                  <ActionForm action={recordDeliveryAction} className="stack">
+                                    <input type="hidden" name="poId" value={o.id} />
+                                    <label className="field">
+                                      <span className="field-label">Received on</span>
+                                      <input className="input" type="date" name="deliveredDate" required max={new Date().toISOString().slice(0, 10)} />
+                                    </label>
+                                    <label className="field">
+                                      <span className="field-label">Quantity received</span>
+                                      <input className="input" type="number" name="quantity" min="0" step="any" required />
+                                    </label>
+                                    <label className="field">
+                                      <span className="field-label">Defective units</span>
+                                      <input className="input" type="number" name="defects" min="0" step="any" defaultValue={0} />
+                                    </label>
+                                    <div>
+                                      <Submit size="sm" variant="default">Save delivery</Submit>
+                                    </div>
+                                  </ActionForm>
+                                </Reveal>
+                              ) : null}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : (
                   <Empty title="No purchase orders">Orders you raise with this supplier appear here once approved.</Empty>
                 )}
                 {can(ctx, "sourcing.manage") && !s.archived_at ? (
-                  <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
+                  <div className="sup-panel-foot">
                     <Reveal label="Raise a purchase order" size="sm">
                       <ActionForm action={requestPurchaseOrderAction} className="stack">
                         <input type="hidden" name="supplierId" value={s.id} />
@@ -366,7 +390,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                           <span className="field-label">Item</span>
                           <input className="input" name="item" required minLength={2} maxLength={200} />
                         </label>
-                        <div className="grid-2" style={{ gap: 8 }}>
+                        <div className="sup-pair">
                           <label className="field">
                             <span className="field-label">Quantity</span>
                             <input className="input" type="number" name="quantity" min="0" step="any" required />
@@ -376,7 +400,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                             <input className="input" type="number" name="unitPrice" min="0" step="any" required />
                           </label>
                         </div>
-                        <div className="grid-2" style={{ gap: 8 }}>
+                        <div className="sup-pair">
                           <label className="field">
                             <span className="field-label">Department</span>
                             <input className="input" name="department" maxLength={80} />
@@ -402,34 +426,36 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             <>
               <Panel title="Quotations" flush>
                 {d.quotations.length ? (
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Sourcing event</th>
-                        <th className="r">Unit price</th>
-                        <th>Terms</th>
-                        <th className="r">Delivery</th>
-                        <th>Received</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.quotations.map((q) => (
-                        <tr key={q.id}>
-                          <td>
-                            <Link className="link-quiet cell-main" href={`/app/sourcing/${q.event_id}`}>
-                              {q.event_title}
-                            </Link>
-                          </td>
-                          <td className="r">{usd(q.unit_price, { cents: true })}</td>
-                          <td>{q.payment_terms ?? "—"}</td>
-                          <td className="r">{q.delivery_days != null ? `${q.delivery_days} days` : "—"}</td>
-                          <td>{fmtDate(q.received_at)}</td>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Sourcing event</th>
+                          <th className="r">Unit price</th>
+                          <th>Terms</th>
+                          <th className="r">Delivery</th>
+                          <th>Received</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {d.quotations.map((q) => (
+                          <tr key={q.id}>
+                            <td>
+                              <Link className="link-quiet cell-main" href={`/app/sourcing/${q.event_id}`}>
+                                {q.event_title}
+                              </Link>
+                            </td>
+                            <td className="r tnum">{usd(q.unit_price, { cents: true })}</td>
+                            <td>{q.payment_terms ?? <span className="muted">Not available</span>}</td>
+                            <td className="r tnum">{q.delivery_days != null ? `${q.delivery_days} days` : <span className="muted">Not available</span>}</td>
+                            <td>{fmtDate(q.received_at)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : (
-                  <Empty title="No quotations" />
+                  <Empty title="No quotations">Quotes this supplier sends for your sourcing events appear here.</Empty>
                 )}
               </Panel>
               <Panel title="Negotiations" flush>
@@ -448,7 +474,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                     ))}
                   </ul>
                 ) : (
-                  <Empty title="No negotiations" />
+                  <Empty title="No negotiations">Negotiations with this supplier appear here with their status.</Empty>
                 )}
               </Panel>
               <Panel title="Contracts" flush>
@@ -470,7 +496,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                     ))}
                   </ul>
                 ) : (
-                  <Empty title="No contracts" />
+                  <Empty title="No contracts">Contracts with this supplier appear here with their end date and value.</Empty>
                 )}
               </Panel>
             </>
@@ -481,16 +507,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
           <Panel title="At a glance">
             <Dl
               items={[
-                ["Spend, 12 months", usd(spend)],
-                [
-                  "On time, last 3 periods",
-                  <span key="ot" className="row">
-                    {pct(onTime, 0)} <Sparkline values={d.performance.map((p) => p.on_time_rate)} label="On-time rate trend" min={0.6} max={1} />
-                  </span>,
-                ],
-                ["Lead time", s.lead_time_days != null ? `${s.lead_time_days} days` : "—"],
-                ["Minimum order", s.min_order_qty != null ? num(s.min_order_qty) : "—"],
-                ["Categories", s.categoryList.join(", ")],
+                ["Categories", s.categoryList.join(", ") || "None"],
                 ["Supplier since", fmtDate(s.created_at)],
               ]}
             />
@@ -507,7 +524,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                     </div>
                     <div className="small ink2">{[c.role, c.email, c.phone].filter(Boolean).join(", ")}</div>
                     {manage ? (
-                      <div className="row mt-2" style={{ gap: 6, flexWrap: "wrap" }}>
+                      <div className="sup-row-actions">
                         <Reveal label="Edit" size="sm" variant="ghost">
                           <ActionForm action={updateContactAction} className="stack">
                             <input type="hidden" name="contactId" value={c.id} />
@@ -539,7 +556,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               <Empty title="No contacts">Add a contact with an email address so RFQs and negotiation messages can be sent.</Empty>
             )}
             {manage ? (
-              <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
+              <div className="sup-panel-foot">
                 <Reveal label="Add contact" size="sm">
                   <ActionForm action={addContactAction} className="stack" resetOnSuccess>
                     <input type="hidden" name="supplierId" value={s.id} />
@@ -560,12 +577,12 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             {documents.length ? (
               <ul className="list-plain list-rows">
                 {documents.map((doc) => (
-                  <li key={doc.id} className="row-between" style={{ gap: 8 }}>
-                    <span style={{ minWidth: 0 }}>
+                  <li key={doc.id} className="sup-doc">
+                    <span className="sup-doc-main">
                       <a className="link strong" href={`/app/documents/${doc.id}`}>
                         {doc.file_name}
                       </a>
-                      <span className="xs muted" style={{ display: "block" }}>
+                      <span className="xs muted sup-doc-meta">
                         {Math.max(1, Math.round(doc.size_bytes / 1024))} KB, {fmtDate(doc.created_at)}
                         {doc.uploaded_by_name ? ` by ${doc.uploaded_by_name}` : ""}
                       </span>
@@ -580,10 +597,10 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 ))}
               </ul>
             ) : (
-              <Empty title="No documents" />
+              <Empty title="No documents">Certificates, price lists and agreements uploaded for this supplier appear here.</Empty>
             )}
             {manage ? (
-              <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
+              <div className="sup-panel-foot">
                 <ActionForm action={uploadSupplierDocumentAction} resetOnSuccess>
                   <input type="hidden" name="supplierId" value={s.id} />
                   <label className="field">
@@ -598,63 +615,33 @@ export default async function SupplierPage({ params, searchParams }: { params: P
             ) : null}
           </Panel>
 
-          {manage ? (
-            <Panel title="Supplier details">
-              <Reveal label="Edit details" size="sm">
-                <ActionForm action={updateSupplierAction} className="stack">
-                  <input type="hidden" name="id" value={s.id} />
-                  <label className="field">
-                    <span className="field-label">Name</span>
-                    <input className="input" name="name" defaultValue={s.name} required />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Description</span>
-                    <textarea className="textarea" name="description" defaultValue={s.description} />
-                  </label>
-                  <label className="field">
-                    <span className="field-label">Website</span>
-                    <input className="input" name="website" type="url" defaultValue={s.website ?? ""} placeholder="https://" />
-                  </label>
-                  <div className="grid-2" style={{ gap: 8 }}>
-                    <input className="input" name="city" defaultValue={s.city ?? ""} aria-label="City" placeholder="City" />
-                    <input className="input" name="country" defaultValue={s.country ?? ""} aria-label="Country" placeholder="Country" />
-                  </div>
-                  <select className="select" name="region" defaultValue={s.region ?? ""} aria-label="Region">
-                    <option value="">No region</option>
-                    {["North America", "Europe", "Asia Pacific", "Latin America", "Middle East & Africa"].map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="field">
-                    <span className="field-label">Categories, separated by commas</span>
-                    <input className="input" name="categories" defaultValue={s.categoryList.join(", ")} />
-                  </label>
-                  <div className="grid-2" style={{ gap: 8 }}>
-                    <label className="field">
-                      <span className="field-label">Minimum order</span>
-                      <input className="input" name="minOrderQty" type="number" min="0" defaultValue={s.min_order_qty ?? ""} />
-                    </label>
-                    <label className="field">
-                      <span className="field-label">Lead time (days)</span>
-                      <input className="input" name="leadTimeDays" type="number" min="0" defaultValue={s.lead_time_days ?? ""} />
-                    </label>
-                  </div>
-                  <div>
-                    <Submit size="sm" variant="default">Save details</Submit>
-                  </div>
-                </ActionForm>
-              </Reveal>
-              <div className="mt-3">
-                <ActionForm action={setSupplierArchivedAction} inline confirm={s.archived_at ? undefined : `Archive ${s.name}? It will be hidden from lists and sourcing. Its history is kept.`}>
-                  <input type="hidden" name="id" value={s.id} />
-                  <input type="hidden" name="archived" value={s.archived_at ? "0" : "1"} />
-                  <Submit size="sm" variant="ghost">{s.archived_at ? "Restore supplier" : "Archive supplier"}</Submit>
-                </ActionForm>
+          <Panel title="Payment details" note={s.payment_details_changed_at ? `Last changed ${relative(s.payment_details_changed_at)}` : "Only a fingerprint is stored; full bank details stay in your payment system."}>
+            {manage ? (
+              <div>
+                <Reveal label="Update payment details" size="sm">
+                  <ActionForm action={updatePaymentDetailsAction} resetOnSuccess>
+                    <input type="hidden" name="id" value={s.id} />
+                    <div className="sup-form-stack">
+                      <label className="field">
+                        <span className="field-label">Bank name</span>
+                        <input className="input" name="bankName" required autoComplete="off" />
+                      </label>
+                      <label className="field">
+                        <span className="field-label">Account number</span>
+                        <input className="input" name="accountNumber" required autoComplete="off" inputMode="numeric" />
+                      </label>
+                      <label className="field">
+                        <span className="field-label">Routing number</span>
+                        <input className="input" name="routing" required autoComplete="off" inputMode="numeric" />
+                      </label>
+                      <p className="xs muted">A change places this supplier on payment hold until someone else verifies it.</p>
+                      <Submit variant="default">Save details</Submit>
+                    </div>
+                  </ActionForm>
+                </Reveal>
               </div>
-            </Panel>
-          ) : null}
+            ) : null}
+          </Panel>
           {manage ? (
             <Panel title="Classification">
               <ActionForm action={setSupplierStatusAction}>
@@ -691,40 +678,63 @@ export default async function SupplierPage({ params, searchParams }: { params: P
               </ActionForm>
             </Panel>
           ) : null}
-          <Panel title="Payment details" note={s.payment_details_changed_at ? `Last changed ${relative(s.payment_details_changed_at)}` : "Only a fingerprint is stored; full bank details stay in your payment system."}>
-            {s.payment_hold && can(ctx, "suppliers.payment_details") ? (
-              <ActionForm action={verifyPaymentDetailsAction} confirm="Confirm you verified the new bank details by phone using a number already on file.">
-                <input type="hidden" name="id" value={s.id} />
-                <p className="small mb-4">Verify only after calling the supplier on a number from your records. The person who changed the details cannot verify them.</p>
-                <Submit>I verified the change</Submit>
-              </ActionForm>
-            ) : null}
-            {manage ? (
-              <div className={s.payment_hold ? "mt-4" : undefined}>
-                <Reveal label="Update payment details" size="sm">
-                  <ActionForm action={updatePaymentDetailsAction} resetOnSuccess>
-                    <input type="hidden" name="id" value={s.id} />
-                    <div style={{ display: "grid", gap: 10 }}>
-                      <label className="field">
-                        <span className="field-label">Bank name</span>
-                        <input className="input" name="bankName" required autoComplete="off" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Account number</span>
-                        <input className="input" name="accountNumber" required autoComplete="off" inputMode="numeric" />
-                      </label>
-                      <label className="field">
-                        <span className="field-label">Routing number</span>
-                        <input className="input" name="routing" required autoComplete="off" inputMode="numeric" />
-                      </label>
-                      <p className="xs muted">A change places this supplier on payment hold until someone else verifies it.</p>
-                      <Submit variant="default">Save details</Submit>
-                    </div>
-                  </ActionForm>
-                </Reveal>
+          {manage ? (
+            <Panel title="Supplier details">
+              <Reveal label="Edit details" size="sm">
+                <ActionForm action={updateSupplierAction} className="stack">
+                  <input type="hidden" name="id" value={s.id} />
+                  <label className="field">
+                    <span className="field-label">Name</span>
+                    <input className="input" name="name" defaultValue={s.name} required />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Description</span>
+                    <textarea className="textarea" name="description" defaultValue={s.description} />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Website</span>
+                    <input className="input" name="website" type="url" defaultValue={s.website ?? ""} placeholder="https://" />
+                  </label>
+                  <div className="sup-pair">
+                    <input className="input" name="city" defaultValue={s.city ?? ""} aria-label="City" placeholder="City" />
+                    <input className="input" name="country" defaultValue={s.country ?? ""} aria-label="Country" placeholder="Country" />
+                  </div>
+                  <select className="select" name="region" defaultValue={s.region ?? ""} aria-label="Region">
+                    <option value="">No region</option>
+                    {["North America", "Europe", "Asia Pacific", "Latin America", "Middle East & Africa"].map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="field">
+                    <span className="field-label">Categories, separated by commas</span>
+                    <input className="input" name="categories" defaultValue={s.categoryList.join(", ")} />
+                  </label>
+                  <div className="sup-pair">
+                    <label className="field">
+                      <span className="field-label">Minimum order</span>
+                      <input className="input" name="minOrderQty" type="number" min="0" defaultValue={s.min_order_qty ?? ""} />
+                    </label>
+                    <label className="field">
+                      <span className="field-label">Lead time (days)</span>
+                      <input className="input" name="leadTimeDays" type="number" min="0" defaultValue={s.lead_time_days ?? ""} />
+                    </label>
+                  </div>
+                  <div>
+                    <Submit size="sm" variant="default">Save details</Submit>
+                  </div>
+                </ActionForm>
+              </Reveal>
+              <div className="mt-3">
+                <ActionForm action={setSupplierArchivedAction} inline confirm={s.archived_at ? undefined : `Archive ${s.name}? It will be hidden from lists and sourcing. Its history is kept.`}>
+                  <input type="hidden" name="id" value={s.id} />
+                  <input type="hidden" name="archived" value={s.archived_at ? "0" : "1"} />
+                  <Submit size="sm" variant="ghost">{s.archived_at ? "Restore supplier" : "Archive supplier"}</Submit>
+                </ActionForm>
               </div>
-            ) : null}
-          </Panel>
+            </Panel>
+          ) : null}
           {manage ? (
             <Panel title="Add a note">
               <ActionForm action={addSupplierNoteAction} resetOnSuccess>

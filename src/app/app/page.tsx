@@ -1,3 +1,4 @@
+import "@/styles/screens/workspace.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { commandCenter } from "@/server/services/intelligence";
@@ -27,6 +28,8 @@ export default async function CommandCenterPage() {
   const active = (await listNegotiations(ctx, { status: "open" })).slice(0, 5);
   const opps = (await listOpportunities(ctx, { status: "new" })).slice(0, 4);
   const m = cc.metrics;
+  // The figure strip shows once any figure has something to say; an empty workspace leads with setup and the queue.
+  const hasFigures = Object.values(m).some((v) => Number(v) > 0);
   const months = cc.monthly.map((r) => ({ label: new Date(r.month + "-01T00:00:00Z").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }), value: r.spend }));
 
   return (
@@ -60,28 +63,18 @@ export default async function CommandCenterPage() {
         </div>
       ) : null}
 
-      <Metrics cols={7}>
-        <Metric label="Spend, last 12 months" value={usd(m.spend, { compact: true })} href="/app/reports" />
-        <Metric label="Estimated savings" value={usd(m.est, { compact: true })} foot="Open opportunities, unverified" href="/app/opportunities" />
-        <Metric label="Realized savings" value={usd(m.realized, { compact: true })} foot="Verified by an approver" href="/app/reports" />
-        <Metric label="Active suppliers" value={m.activeSuppliers} href="/app/suppliers" />
-        <Metric label="Open negotiations" value={m.activeNeg} href="/app/negotiations" />
-        <Metric label="Pending approvals" value={m.pending} href="/app/approvals" tone={m.pending ? "warn" : undefined} />
-        <Metric label="Risk alerts" value={m.riskAlerts} foot="High risk, payment holds, slipping delivery" href="/app/performance" tone={m.riskAlerts ? "warn" : undefined} />
-      </Metrics>
-
       <div className="grid-main-aside">
         <div className="stack">
           <Panel title="Needs a decision" note="Approvals and escalations waiting on a person" flush actions={<Link href="/app/approvals" className="btn btn-sm">Approval Center</Link>}>
             {approvals.length === 0 && escalated.length === 0 ? (
               <Empty title="Nothing is waiting on you">New approvals and escalations will appear here.</Empty>
             ) : (
-              <ul className="list-plain list-rows">
+              <ul className="list-plain list-rows ws-queue">
                 {escalated.map((n) => (
                   <li key={n.id}>
                     <div className="row-between">
-                      <div>
-                        <Link href={`/app/negotiations/${n.id}`} className="strong link-quiet">
+                      <div className="ws-queue-text">
+                        <Link href={`/app/negotiations/${n.id}`} className="ws-queue-title link-quiet">
                           {n.supplier_name}: negotiation escalated
                         </Link>
                         <div className="small ink2">{n.reference}. The supplier&apos;s offer includes terms only a person can decide on.</div>
@@ -93,8 +86,8 @@ export default async function CommandCenterPage() {
                 {approvals.map((a) => (
                   <li key={a.id}>
                     <div className="row-between">
-                      <div style={{ minWidth: 0 }}>
-                        <Link href={`/app/approvals#${a.id}`} className="strong link-quiet">
+                      <div className="ws-queue-text">
+                        <Link href={`/app/approvals#${a.id}`} className="ws-queue-title link-quiet">
                           {a.title}
                         </Link>
                         <div className="small ink2">
@@ -107,10 +100,6 @@ export default async function CommandCenterPage() {
                 ))}
               </ul>
             )}
-          </Panel>
-
-          <Panel title="Monthly spend" note="Purchase orders, last 12 months">
-            {months.length ? <Bars data={months} title="Monthly spend, last 12 months" /> : <Empty title="No purchase orders yet" />}
           </Panel>
 
           <Panel title="Active negotiations" flush actions={<Link href="/app/negotiations" className="btn btn-sm">All negotiations</Link>}>
@@ -139,7 +128,7 @@ export default async function CommandCenterPage() {
                       </td>
                       <td className="r">{usd(n.supplier_price, { cents: true })}</td>
                       <td className="r hide-sm">{usd(n.target_price, { cents: true })}</td>
-                      <td className="r hide-sm">{n.potentialSavings != null ? usd(n.potentialSavings) : "—"}</td>
+                      <td className="r hide-sm">{n.potentialSavings != null ? usd(n.potentialSavings) : "Not available"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -160,7 +149,7 @@ export default async function CommandCenterPage() {
                       {r.supplier_name ?? r.title}
                     </Link>
                     <div className="small ink2">
-                      Ends {fmtDate(r.end_date)}, in {r.daysLeft} days. {r.auto_renewal ? <strong style={{ color: "var(--copper)" }}>Renews automatically.</strong> : "No automatic renewal."}
+                      Ends {fmtDate(r.end_date)}, in {r.daysLeft} days. {r.auto_renewal ? <strong className="ws-renews">Renews automatically.</strong> : "No automatic renewal."}
                     </div>
                   </li>
                 ))}
@@ -188,20 +177,42 @@ export default async function CommandCenterPage() {
               <Empty title="No new opportunities" />
             )}
           </Panel>
+        </div>
+      </div>
 
-          <Panel title="Recent activity" flush actions={<Link href="/app/activity" className="btn btn-sm">Audit log</Link>}>
-            <ul className="timeline" style={{ padding: "16px 16px 0" }}>
-              {cc.recentActivity.map((a) => (
-                <li key={a.id} data-kind={a.actor_type === "agent" ? "agent" : a.result.includes("block") ? "warn" : undefined}>
-                  <div className="timeline-title">{actionLabel(a.action)}</div>
-                  <div className="timeline-meta">
-                    {a.actor_label}, {relative(a.created_at)}
-                  </div>
-                </li>
-              ))}
-            </ul>
+      {hasFigures ? (
+        <div className="ws-band">
+          <Metrics cols={7}>
+            <Metric label="Spend, last 12 months" value={usd(m.spend, { compact: true })} href="/app/reports" />
+            <Metric label="Estimated savings" value={usd(m.est, { compact: true })} foot="Open opportunities, unverified" href="/app/opportunities" />
+            <Metric label="Realized savings" value={usd(m.realized, { compact: true })} foot="Verified by an approver" href="/app/reports" />
+            <Metric label="Active suppliers" value={m.activeSuppliers} href="/app/suppliers" />
+            <Metric label="Open negotiations" value={m.activeNeg} href="/app/negotiations" />
+            <Metric label="Pending approvals" value={m.pending} href="/app/approvals" tone={m.pending ? "warn" : undefined} />
+            <Metric label="Risk alerts" value={m.riskAlerts} foot="High risk, payment holds, slipping delivery" href="/app/performance" tone={m.riskAlerts ? "warn" : undefined} />
+          </Metrics>
+        </div>
+      ) : null}
+
+      <div className="grid-main-aside ws-band">
+        <div className="stack">
+          <Panel title="Monthly spend" note="Purchase orders, last 12 months">
+            {months.length ? <Bars data={months} title="Monthly spend, last 12 months" /> : <Empty title="No purchase orders yet" />}
           </Panel>
         </div>
+
+        <Panel title="Recent activity" flush actions={<Link href="/app/activity" className="btn btn-sm">Audit log</Link>}>
+          <ul className="timeline ws-timeline">
+            {cc.recentActivity.map((a) => (
+              <li key={a.id} data-kind={a.actor_type === "agent" ? "agent" : a.result.includes("block") ? "warn" : undefined}>
+                <div className="timeline-title">{actionLabel(a.action)}</div>
+                <div className="timeline-meta">
+                  {a.actor_label}, {relative(a.created_at)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
     </>
   );

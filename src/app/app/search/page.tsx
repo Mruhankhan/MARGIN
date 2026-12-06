@@ -1,3 +1,4 @@
+import "@/styles/screens/workspace.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { search } from "@/server/services/intelligence";
@@ -20,7 +21,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title={q ? `Results for “${q}”` : "Search"} sub={q.trim().length < 2 ? "Type at least two characters in the search box." : `${total} result${total === 1 ? "" : "s"} in your workspace`} />
-      <form method="get" className="row mb-4" role="search" style={{ maxWidth: 520 }}>
+      <form method="get" className="row mb-4 ws-search-form" role="search">
         <input className="input" name="q" defaultValue={q} placeholder="Search suppliers, requests, negotiations, contracts" aria-label="Search" />
         <button className="btn btn-primary" type="submit">
           Search
@@ -39,7 +40,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 <ul className="list-plain list-rows">
                   {s.items.map((i) => (
                     <li key={i.href} className="row-between">
-                      <div style={{ minWidth: 0 }}>
+                      <div className="ws-result">
                         <Link className="strong link-quiet" href={i.href}>
                           {i.title}
                         </Link>

@@ -8,7 +8,7 @@ import { Icon } from "@/components/ui";
 const LINKS = [
   { href: "/#product", label: "Product" },
   { href: "/#solutions", label: "Solutions" },
-  { href: "/#how-it-works", label: "How It Works" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "/#security", label: "Security" },
   { href: "/#pricing", label: "Pricing" },
 ];
@@ -37,7 +37,7 @@ export function SiteNav() {
         </nav>
         <div className="site-nav-right">
           <Link href="/login" className="btn btn-ghost site-hide-sm">
-            Sign In
+            Sign in
           </Link>
           <Link href="/signup" className="btn btn-primary">
             Get started

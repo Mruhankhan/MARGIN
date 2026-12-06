@@ -1,12 +1,14 @@
 import Link from "next/link";
+import "@/styles/app.css";
+import "@/styles/site.css";
 
 export default function NotFound() {
   return (
-    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
-      <div style={{ maxWidth: 420, textAlign: "center" }}>
-        <h1 className="display" style={{ fontSize: 34 }}>Page not found</h1>
-        <p style={{ color: "var(--ink-2)", margin: "10px 0 20px" }}>The address may be mistyped, or the page has moved.</p>
-        <Link href="/" style={{ color: "var(--forest)" }}>
+    <main className="nf">
+      <div className="nf-inner">
+        <h1>Page not found</h1>
+        <p>The address may be mistyped, or the page has moved.</p>
+        <Link className="btn btn-primary" href="/">
           Go to the Margin home page
         </Link>
       </div>

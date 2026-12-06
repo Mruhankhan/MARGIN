@@ -1,4 +1,6 @@
+import "@/styles/screens/intel.css";
 import Link from "next/link";
+import { Fragment } from "react";
 import { requireCtx } from "@/server/auth/session";
 import { marketIntelligence } from "@/server/services/intelligence";
 import { usd, pct } from "@/shared/money";
@@ -16,14 +18,9 @@ export default async function MarketPage() {
   return (
     <>
       <PageHeader title="Market Intelligence" sub="Price movement on what you buy, from your own purchase orders and the quotations you have received." />
-      <div className="mb-4">
-        <Notice tone="info" title="No external market feed is connected">
-          Margin does not show commodity indices or competitor prices it cannot source. Every number here comes from your workspace. Connect a data provider in <Link className="link" href="/app/integrations">Integrations</Link> to add external benchmarks.
-        </Notice>
-      </div>
       <Panel title="What you pay, last 12 months" note="Volume-weighted unit price by month" flush>
         {m.items.length === 0 ? (
-          <Empty title="No purchase orders in the last 12 months" />
+          <Empty title="No purchase orders in the last 12 months">Each item you buy is listed here with its unit price trend, from your purchase orders.</Empty>
         ) : (
           <div className="table-wrap">
             <table className="table">
@@ -67,24 +64,41 @@ export default async function MarketPage() {
       </Panel>
       <Panel title="Quoted prices" note="Every unit price suppliers have quoted you, lowest first" className="mt-4" flush>
         {byItem.size === 0 ? (
-          <Empty title="No quotations yet" />
+          <Empty title="No quotations yet">Unit prices from the quotations suppliers send you are listed here, lowest first.</Empty>
         ) : (
-          <ul className="list-plain list-rows">
-            {[...byItem.entries()].map(([item, qs]) => (
-              <li key={item}>
-                <div className="strong">{item}</div>
-                <div className="chip-row mt-2">
-                  {qs.map((q, i) => (
-                    <span key={i} className="chip">
-                      {q.supplier}: {usd(q.unit_price, { cents: true })}, {fmtDate(q.received_at)}
-                    </span>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Supplier</th>
+                  <th className="r">Unit price</th>
+                  <th className="r">Received</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...byItem.entries()].map(([item, qs]) => (
+                  <Fragment key={item}>
+                    {qs.map((q, i) => (
+                      <tr key={i} className={i === 0 ? "int-group-start" : undefined}>
+                        <td>{i === 0 ? <span className="cell-main">{item}</span> : null}</td>
+                        <td>{q.supplier}</td>
+                        <td className="r">{usd(q.unit_price, { cents: true })}</td>
+                        <td className="r">{fmtDate(q.received_at)}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Panel>
+      <div className="int-after">
+        <Notice tone="info" title="No external market feed is connected">
+          Margin does not show commodity indices or competitor prices it cannot source. Every number here comes from your workspace. Connect a data provider in <Link className="link" href="/app/integrations">Integrations</Link> to add external benchmarks.
+        </Notice>
+      </div>
     </>
   );
 }

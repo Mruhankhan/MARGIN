@@ -1,3 +1,4 @@
+import "@/styles/screens/suppliers.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { performanceOverview } from "@/server/services/intelligence";
@@ -18,8 +19,8 @@ export default async function PerformancePage() {
         <Panel title="Slipping" note="On-time delivery down three points or more against the previous three periods" className="mb-4" flush>
           <ul className="list-plain list-rows">
             {slipping.map((r) => (
-              <li key={r.supplierId} className="row-between">
-                <div>
+              <li key={r.supplierId} className="sup-slip">
+                <div className="sup-slip-main">
                   <Link className="strong link-quiet" href={`/app/suppliers/${r.supplierId}?tab=orders`}>
                     {r.name}
                   </Link>
@@ -59,16 +60,16 @@ export default async function PerformancePage() {
                         {r.name}
                       </Link>
                     </td>
-                    <td className="r strong">{pct(r.onTime, 0)}</td>
+                    <td className="r strong tnum">{r.onTime != null ? pct(r.onTime, 0) : <span className="muted">Not available</span>}</td>
                     <td>
                       <Sparkline values={r.series.map((s) => s.onTime)} label={`${r.name} on-time trend`} min={0.6} max={1} />
                     </td>
-                    <td className={`r ${r.onTimeChange != null && r.onTimeChange < 0 ? "neg" : r.onTimeChange ? "pos" : ""}`}>
-                      {r.onTimeChange != null ? `${r.onTimeChange > 0 ? "+" : ""}${Math.round(r.onTimeChange * 100)} pts` : "—"}
+                    <td className={`r tnum ${r.onTimeChange != null && r.onTimeChange < 0 ? "neg" : r.onTimeChange ? "pos" : ""}`}>
+                      {r.onTimeChange != null ? `${r.onTimeChange > 0 ? "+" : ""}${Math.round(r.onTimeChange * 100)} pts` : <span className="muted">Not available</span>}
                     </td>
-                    <td className="r hide-sm">{pct(r.defectRate, 1)}</td>
-                    <td className="r hide-sm">{r.responsiveness != null ? `${Math.round(r.responsiveness)} h` : "—"}</td>
-                    <td className="r hide-sm">
+                    <td className="r hide-sm tnum">{r.defectRate != null ? pct(r.defectRate, 1) : <span className="muted">Not available</span>}</td>
+                    <td className="r hide-sm tnum">{r.responsiveness != null ? `${Math.round(r.responsiveness)} h` : <span className="muted">Not available</span>}</td>
+                    <td className="r hide-sm tnum">
                       {r.lateDeliveries} of {r.deliveries}
                     </td>
                   </tr>

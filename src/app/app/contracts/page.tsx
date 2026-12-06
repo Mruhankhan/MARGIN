@@ -1,3 +1,4 @@
+import "@/styles/screens/intel.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { listContracts, upcomingMilestones } from "@/server/services/contracts";
@@ -77,12 +78,12 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
                     status: <StatusBadge status={c.status} />,
                     end: (
                       <>
-                        {fmtDate(c.end_date)}
+                        {c.end_date ? fmtDate(c.end_date) : <span className="muted">Not set</span>}
                         {left != null && left >= 0 && left <= 120 ? <div className="cell-sub">in {left} days</div> : null}
                       </>
                     ),
                     renewal: c.auto_renewal == null ? <span className="muted">Not stated</span> : c.auto_renewal ? <Badge tone="copper">Automatic</Badge> : <span className="ink2">Manual</span>,
-                    value: usd(c.value),
+                    value: c.value == null ? <span className="muted">Not stated</span> : usd(c.value),
                     issues: c.open_issues ? <Badge tone="warn">{c.open_issues}</Badge> : <span className="muted">0</span>,
                   },
                 };
@@ -92,21 +93,21 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
         </Panel>
         <Panel title="Deadlines ahead" note="Next 120 days" flush>
           {milestones.length ? (
-            <ul className="list-plain list-rows">
+            <ul className="list-plain list-rows int-dated">
               {milestones.map((m) => (
                 <li key={m.id}>
-                  <div className="row-between">
-                    <span className="strong small">{m.title}</span>
-                    <span className="small tnum">{fmtDate(m.due_date)}</span>
+                  <span className="int-date">{fmtDate(m.due_date)}</span>
+                  <div className="int-col">
+                    <div className="int-dated-title">{m.title}</div>
+                    <Link className="int-dated-sub" href={`/app/contracts/${m.contract_id}`}>
+                      {m.supplier_name ?? m.contract_title}
+                    </Link>
                   </div>
-                  <Link className="small ink2 link-quiet" href={`/app/contracts/${m.contract_id}`}>
-                    {m.supplier_name ?? m.contract_title}
-                  </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty title="No deadlines in the next 120 days" />
+            <Empty title="No deadlines in the next 120 days">End dates and notice deadlines from your contracts are listed here once they fall within 120 days.</Empty>
           )}
         </Panel>
       </div>

@@ -16,7 +16,7 @@ export default async function SignupPage() {
       side={
         <>
           <h2>Set up your procurement workspace.</h2>
-          <ol className="auth-steps mt-6">
+          <ol className="auth-steps">
             <li>Sign in with Google.</li>
             <li>Describe your company and set approval limits.</li>
             <li>Invite your team and add your suppliers.</li>
@@ -24,14 +24,14 @@ export default async function SignupPage() {
         </>
       }
     >
-      <h1 className="display" style={{ fontSize: 34, fontWeight: 400, marginBottom: 8 }}>
+      <h1 className="auth-title">
         Create your organization
       </h1>
-      <p className="small ink2" style={{ marginBottom: 24 }}>
+      <p className="auth-sub">
         You’ll be the first administrator. Your workspace starts empty and is visible only to people you invite.
       </p>
       {!configured ? (
-        <div className="notice" data-tone="bad" role="alert" style={{ marginBottom: 16 }}>
+        <div className="notice" data-tone="bad" role="alert">
           {AUTH_ERRORS.not_configured}
         </div>
       ) : null}

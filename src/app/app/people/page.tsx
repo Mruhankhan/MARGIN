@@ -1,3 +1,4 @@
+import "@/styles/screens/governance.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { can } from "@/server/services/context";
@@ -53,7 +54,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         sub="Who can use Margin in your organization, what they can do, and how much they can approve. Nobody can change their own access."
       />
       <div className="grid-main-aside">
-        <div className="stack" style={{ minWidth: 0 }}>
+        <div className="stack gov-main">
           <Panel
             title="Members"
             note={`${members.filter((m) => m.status === "active").length} active`}
@@ -65,12 +66,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
             flush
           >
             <div className="table-wrap">
-              <table className="table">
+              <table className="table gov-members">
                 <thead>
                   <tr>
                     <th scope="col">Name</th>
                     <th scope="col">Role</th>
-                    <th scope="col" className="tnum">Approval limit</th>
+                    <th scope="col" className="r">Approval limit</th>
                     <th scope="col">Status</th>
                     <th scope="col">Last active</th>
                   </tr>
@@ -79,18 +80,21 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                   {members.map((m) => (
                     <tr key={m.id} aria-current={m.id === selected?.id ? "true" : undefined}>
                       <td>
-                        <Link className="link strong" href={`/app/people?member=${m.id}${showRemoved ? "&removed=1" : ""}`}>
+                        <Link className="cell-main link-quiet" href={`/app/people?member=${m.id}${showRemoved ? "&removed=1" : ""}`}>
                           {m.name}
                         </Link>
-                        {m.id === ctx.userId ? <span className="xs muted"> (you)</span> : null}
-                        <div className="xs muted">{m.email}{m.title ? `, ${m.title}` : ""}</div>
+                        {m.id === ctx.userId ? <span className="gov-you"> (you)</span> : null}
+                        <div className="cell-sub">
+                          {m.email}
+                          {m.title ? `, ${m.title}` : ""}
+                        </div>
                       </td>
                       <td>{ROLES[m.role]?.name ?? m.role}</td>
-                      <td className="tnum">{m.approval_limit ? usd(m.approval_limit) : "None"}</td>
+                      <td className="r">{m.approval_limit ? usd(m.approval_limit) : <span className="muted">None</span>}</td>
                       <td>
                         <Badge tone={statusTone(m.status)}>{m.status === "active" ? "Active" : m.status === "suspended" ? "Suspended" : "Removed"}</Badge>
                       </td>
-                      <td className="small">{m.last_active_at ? relative(m.last_active_at) : "Never signed in"}</td>
+                      <td className="small ink2">{m.last_active_at ? relative(m.last_active_at) : "Never signed in"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -106,14 +110,14 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                 <ActionForm action={setMemberStatusAction} confirm={`Restore ${selected.name}'s access?`}>
                   <input type="hidden" name="id" value={selected.id} />
                   <input type="hidden" name="status" value="active" />
-                  <p className="small ink2 mb-3">This person was removed. Their history is kept. Restoring gives back the role and limit shown above.</p>
+                  <p className="gov-note">This person was removed. Their history is kept. Restoring gives back the role and limit shown above.</p>
                   <Submit variant="default">Restore access</Submit>
                 </ActionForm>
               ) : (
                 <div className="stack">
                   <ActionForm action={updateMemberAction} className="stack">
                     <input type="hidden" name="id" value={selected.id} />
-                    <div className="grid-2" style={{ gap: 12 }}>
+                    <div className="gov-pair">
                       <label className="field">
                         <span className="field-label">Role</span>
                         <RoleSelect value={selected.role} />
@@ -127,12 +131,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <span className="field-label">Job title</span>
                       <input className="input" name="title" maxLength={80} defaultValue={selected.title ?? ""} />
                     </label>
-                    <p className="xs muted">{ROLES[selected.role]?.description}</p>
+                    <p className="gov-hint">{ROLES[selected.role]?.description}</p>
                     <div>
                       <Submit variant="default">Save access</Submit>
                     </div>
                   </ActionForm>
-                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                  <div className="gov-member-actions">
                     {selected.status === "active" ? (
                       <ActionForm action={setMemberStatusAction} inline confirm={`Suspend ${selected.name}? They will be signed out and lose access until reactivated.`}>
                         <input type="hidden" name="id" value={selected.id} />
@@ -154,7 +158,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                   </div>
                 </div>
               )}
-              <h3 className="small strong mt-4 mb-2">Recent activity</h3>
+              <h3 className="gov-activity-head">Recent activity</h3>
               {activity.length ? (
                 <ul className="list-plain list-rows">
                   {activity.map((a) => (
@@ -208,17 +212,17 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                   const expired = new Date(i.expires_at).getTime() < Date.now();
                   return (
                     <li key={i.id}>
-                      <div className="strong small">{i.email}</div>
-                      <div className="xs muted">
+                      <div className="cell-main">{i.email}</div>
+                      <div className="cell-sub">
                         {ROLES[i.role]?.name ?? i.role}, invited by {i.invited_by_name}. {expired ? "Expired" : `Expires ${fmtDate(i.expires_at)}`}
                       </div>
-                      <div className="row mt-2" style={{ gap: 8, flexWrap: "wrap" }}>
+                      <div className="gov-invite-actions">
                         {expired ? <Badge tone="warn">Expired</Badge> : null}
                         <Reveal label={expired ? "Renew" : "New link"} size="sm">
                           <LinkResultForm action={renewInvitationAction}>
                             <input type="hidden" name="id" value={i.id} />
                             <input type="hidden" name="email" value={i.email} />
-                            <p className="xs muted mb-2">The old link stops working and a new one, valid for 7 days, is created.</p>
+                            <p className="gov-hint gov-note">The old link stops working and a new one, valid for 7 days, is created.</p>
                             <Submit size="sm" variant="default">Create new link</Submit>
                           </LinkResultForm>
                         </Reveal>
@@ -237,11 +241,11 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           </Panel>
 
           <Panel title="Roles">
-            <dl className="small stack" style={{ gap: 8 }}>
+            <dl className="gov-roles">
               {ROLE_KEYS.map((k) => (
                 <div key={k}>
-                  <dt className="strong">{ROLES[k].name}</dt>
-                  <dd className="ink2" style={{ margin: 0 }}>{ROLES[k].description}</dd>
+                  <dt>{ROLES[k].name}</dt>
+                  <dd>{ROLES[k].description}</dd>
                 </div>
               ))}
             </dl>

@@ -1,3 +1,4 @@
+import "@/styles/screens/workspace.css";
 import Link from "next/link";
 import { requireSession } from "@/server/auth/session";
 import { db } from "@/server/db/client";
@@ -25,7 +26,7 @@ export default async function SettingsPage() {
           <Dl
             items={[
               ["Name", ctx.name],
-              ["Title", ctx.title],
+              ["Title", ctx.title ?? "Not set"],
               ["Email", ctx.email],
               ["Sign-in", `Google (${session.account.email})`],
               ["Role", role?.name ?? ctx.role],
@@ -54,7 +55,7 @@ export default async function SettingsPage() {
           </div>
         </Panel>
         <Panel title="What your role can do">
-          <ul className="small" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>
+          <ul className="small ws-perms">
             {ctx.permissions.map((p) => (
               <li key={p}>{PERMISSIONS[p]}</li>
             ))}

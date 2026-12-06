@@ -1,4 +1,5 @@
 import "@/styles/app.css";
+import "@/styles/screens/workspace.css";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { membershipsFor, requireSession } from "@/server/auth/session";
@@ -90,12 +91,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {memberships.length > 1 ? `${memberships.length} organizations` : "Organization"}
         </div>
         <SideNav groups={groups} />
-        <div style={{ marginTop: "auto" }} className="side-org">
+        <div className="side-org ws-side-foot">
           <strong>{ctx.name}</strong>
           {roleName(ctx.role)}
           {ctx.approvalLimit > 0 ? `, approves up to $${ctx.approvalLimit.toLocaleString("en-US")}` : ", no approval authority"}
           <form action="/auth/signout" method="post" className="mt-2">
-            <button type="submit" className="btn btn-ghost btn-sm" style={{ paddingLeft: 0 }}>
+            <button type="submit" className="btn btn-ghost btn-sm ws-side-signout">
               Sign out
             </button>
           </form>
@@ -112,9 +113,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </Link>
             ) : null}
             <CommandPalette canRun={can(ctx, "agents.run")} llm={llmConfigured() ? "Claude, with deterministic fallback" : "deterministic rules (no AI key configured)"} />
-            <Link href="/app/notifications" className="btn btn-ghost btn-icon" aria-label={`Notifications, ${unread} unread`} style={{ position: "relative" }}>
+            <Link href="/app/notifications" className="btn btn-ghost btn-icon ws-bell" aria-label={`Notifications, ${unread} unread`}>
               <Icon name="bell" />
-              {unread ? <span style={{ position: "absolute", top: 6, right: 6, width: 7, height: 7, borderRadius: 4, background: "var(--copper)" }} /> : null}
+              {unread ? <span className="ws-bell-dot" /> : null}
             </Link>
             <ThemeToggle />
             <details className="user-menu">
@@ -129,14 +130,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   {memberships.length > 1 ? (
                     <>
                       <div className="small strong mt-3">Switch organization</div>
-                      <ul className="list-plain mt-2" style={{ display: "grid", gap: 4 }}>
+                      <ul className="list-plain mt-2 ws-org-list">
                         {memberships.map((m) => (
                           <li key={m.user_id}>
                             <form action={selectOrganizationAction}>
                               <input type="hidden" name="userId" value={m.user_id} />
                               <input type="hidden" name="returnTo" value="/app" />
                               <button type="submit" className="btn btn-ghost user-option" disabled={m.user_id === ctx.userId}>
-                                <span style={{ textAlign: "left" }}>
+                                <span className="ws-org-option">
                                   <span className="strong">{m.org_name}</span>
                                   <br />
                                   <span className="xs muted">{roleName(m.role)}</span>
@@ -149,7 +150,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                       </ul>
                     </>
                   ) : null}
-                  <div className="mt-3" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <div className="mt-3 ws-menu-actions">
                     <Link className="btn btn-sm" href="/app/settings">
                       Settings
                     </Link>
