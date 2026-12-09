@@ -181,6 +181,62 @@ export async function setRequestStatus(ctx: Ctx, id: string, action: string) {
   });
 }
 
+/** Statuses in which a request's details can still change: nothing has been sourced or ordered against it. */
+export const EDITABLE_REQUEST_STATUSES = ["pending_approval", "approved", "rejected"];
+
+/**
+ * Edits a request before any sourcing starts. The requester (or someone who runs sourcing) can edit it
+ * while it waits for approval, after approval, or after a rejection. If the value that decides routing
+ * changes, any pending approval is withdrawn and the request is routed again, so a larger amount can never
+ * ride on an earlier approval. A rejected request goes back for approval with its changes.
+ */
+export async function updateRequest(ctx: Ctx, id: string, input: unknown): Promise<{ rerouted: boolean; status: string }> {
+  assertCan(ctx, "requests.create");
+  const parsed = RequestInput.safeParse(input);
+  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  const n = parsed.data;
+  const value = requestValue({ quantity: n.quantity, estimated_unit_price: n.estimatedUnitPrice, budget_total: n.budgetTotal });
+  if (value == null) throw new ValidationError("Enter an estimated unit price or a budget, so the request can be routed for approval.");
+  const policy = await getPolicy(ctx.orgId);
+  if (value > policy.maxTotalPurchase) throw new ValidationError(`The estimated value ($${value.toLocaleString("en-US")}) is above your organization's largest allowed purchase ($${policy.maxTotalPurchase.toLocaleString("en-US")}).`);
+  return db().tx(async () => {
+    const r = await db().get<RequestRow>("SELECT * FROM purchase_requests WHERE org_id = ? AND id = ? FOR UPDATE", [ctx.orgId, id]);
+    if (!r) throw new NotFoundError("Purchase request");
+    if (r.requester_id !== ctx.userId && !can(ctx, "sourcing.manage")) throw new ForbiddenError("Only the requester or someone who runs sourcing can edit this request.");
+    if (!EDITABLE_REQUEST_STATUSES.includes(r.status)) throw new ValidationError(`A request that is ${r.status.replace(/_/g, " ")} can't be edited.`);
+    const started = await db().get("SELECT 1 FROM sourcing_events WHERE org_id = ? AND request_id = ? UNION ALL SELECT 1 FROM negotiations WHERE org_id = ? AND request_id = ? UNION ALL SELECT 1 FROM purchase_orders WHERE org_id = ? AND request_id = ? LIMIT 1", [ctx.orgId, id, ctx.orgId, id, ctx.orgId, id]);
+    if (started) throw new ValidationError("Sourcing has started on this request, so its details are fixed. Cancel it and create a new request instead.");
+    const before = requestValue(r);
+    const changed: string[] = [];
+    const cmp: [string, unknown, unknown][] = [
+      ["title", r.title, n.title], ["description", r.description, n.description], ["category", r.category, n.category], ["department", r.department, n.department],
+      ["quantity", Number(r.quantity), n.quantity], ["unit", r.unit, n.unit], ["recurrence", r.recurrence, n.recurrence], ["specifications", r.specifications, n.specifications],
+      ["neededBy", r.needed_by?.slice(0, 10) ?? null, n.neededBy], ["deliveryLocation", r.delivery_location ?? null, n.deliveryLocation ?? null],
+      ["estimatedUnitPrice", r.estimated_unit_price == null ? null : Number(r.estimated_unit_price), n.estimatedUnitPrice], ["budgetTotal", r.budget_total == null ? null : Number(r.budget_total), n.budgetTotal],
+      ["requiredCertifications", json.parse<string[]>(r.required_certifications, []).sort().join("|"), [...n.requiredCertifications].sort().join("|")],
+      ["maxLeadTimeDays", r.max_lead_time_days ?? null, n.maxLeadTimeDays],
+    ];
+    for (const [k, a, b] of cmp) if ((a ?? "") !== (b ?? "")) changed.push(k);
+    if (!changed.length) return { rerouted: false, status: r.status };
+    const now = new Date().toISOString();
+    await db().run(
+      `UPDATE purchase_requests SET title = ?, description = ?, category = ?, department = ?, quantity = ?, unit = ?, recurrence = ?, specifications = ?, needed_by = ?, delivery_location = ?,
+         estimated_unit_price = ?, budget_total = ?, required_certifications = ?, max_lead_time_days = ?, updated_at = ? WHERE org_id = ? AND id = ?`,
+      [n.title, n.description, n.category, n.department, n.quantity, n.unit, n.recurrence, n.specifications, n.neededBy, n.deliveryLocation ?? null, n.estimatedUnitPrice, n.budgetTotal, json.str(n.requiredCertifications), n.maxLeadTimeDays, now, ctx.orgId, id],
+    );
+    await db().run("UPDATE purchase_request_items SET name = ?, quantity = ?, unit = ?, specification = ? WHERE org_id = ? AND request_id = ?", [n.title, n.quantity, n.unit, n.specifications, ctx.orgId, id]);
+    // A different value, a different title for approvers, or a rejected request being resubmitted: route again.
+    const reroute = r.status === "rejected" || before !== value || (r.status === "pending_approval" && changed.includes("title"));
+    let status = r.status;
+    if (reroute) {
+      if (r.status === "pending_approval") await supersedeApprovals(ctx.orgId, id, "purchase_request", ctx.userId, "Request edited; routed again");
+      status = await routeRequest(ctx, id, r.reference, n.title, value);
+    }
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.updated", entityType: "purchase_request", entityId: id, authorization: r.requester_id === ctx.userId ? "requester" : "permission:sourcing.manage", result: reroute ? `success; routed again (${status})` : "success", detail: { changed, valueBefore: before, valueAfter: value } });
+    return { rerouted: reroute, status };
+  });
+}
+
 // ---------------------------------------------------------------- Sourcing events
 
 export interface EventRow {
@@ -372,8 +428,10 @@ export async function recordQuotation(ctx: Ctx, eventId: string, input: unknown)
   const parsed = QuoteInputSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
   const q = parsed.data;
-  await getEvent(ctx, eventId);
+  const { event } = await getEvent(ctx, eventId);
+  if (event.status === "cancelled" || event.status === "awarded") throw new ValidationError(`This event is ${event.status}, so it can't take new proposals.`);
   if (!(await db().get("SELECT 1 FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, q.supplierId]))) throw new NotFoundError("Supplier");
+  const late = Boolean(event.response_due && new Date().toISOString().slice(0, 10) > String(event.response_due).slice(0, 10));
   let extracted: Partial<Record<string, unknown>> = {};
   let source = "manual";
   const flags = q.rawText ? scanUntrustedText(q.rawText) : [];
@@ -383,29 +441,46 @@ export async function recordQuotation(ctx: Ctx, eventId: string, input: unknown)
   }
   const pick = <T,>(manual: T | null, key: string): T | null => (manual != null ? manual : ((extracted[key] as T | undefined) ?? null));
   const id = newId("quo");
-  await db().run(
-    `INSERT INTO quotations (id, org_id, event_id, supplier_id, unit_price, quantity, shipping, taxes_fees, moq, payment_terms, delivery_days, warranty_months, certifications, conditions, source, raw_text, flags, received_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [
-      id, ctx.orgId, eventId, q.supplierId,
-      pick(nz(q.unitPrice), "unitPrice"), pick(nz(q.quantity), "quantity"), pick(nz(q.shipping), "shipping"), pick(nz(q.taxesFees), "taxesFees"),
-      pick(nz(q.moq), "moq"), pick(q.paymentTerms || null, "paymentTerms"), pick(nz(q.deliveryDays), "deliveryDays"), pick(nz(q.warrantyMonths), "warrantyMonths"),
-      json.str(q.certifications.length ? q.certifications : ((extracted.certifications as string[]) ?? [])),
-      q.conditions || ((extracted.conditions as string) ?? ""), source, q.rawText ?? null, json.str(flags), new Date().toISOString(),
-    ],
-  );
-  await db().run("UPDATE supplier_invitations SET status = 'responded' WHERE org_id = ? AND event_id = ? AND supplier_id = ?", [ctx.orgId, eventId, q.supplierId]);
-  await db().run("UPDATE sourcing_events SET status = CASE WHEN status IN ('draft','rfq_issued') THEN 'collecting' ELSE status END WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
-  await addEvent(ctx.orgId, q.supplierId, "quotation", "Quotation recorded", flags.length ? `Security flags: ${flags.map((f) => f.code).join(", ")}` : "", ctx.name, { type: "sourcing_event", id: eventId });
-  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.quotation_recorded", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: flags.length ? "success (flagged)" : "success", detail: { source, flags: flags.map((f) => f.code) } });
-  return { id, flags };
+  await db().tx(async () => {
+    await db().run(
+      `INSERT INTO quotations (id, org_id, event_id, supplier_id, unit_price, quantity, shipping, taxes_fees, moq, payment_terms, delivery_days, warranty_months, certifications, conditions, source, raw_text, flags, received_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        id, ctx.orgId, eventId, q.supplierId,
+        pick(nz(q.unitPrice), "unitPrice"), pick(nz(q.quantity), "quantity"), pick(nz(q.shipping), "shipping"), pick(nz(q.taxesFees), "taxesFees"),
+        pick(nz(q.moq), "moq"), pick(q.paymentTerms || null, "paymentTerms"), pick(nz(q.deliveryDays), "deliveryDays"), pick(nz(q.warrantyMonths), "warrantyMonths"),
+        json.str(q.certifications.length ? q.certifications : ((extracted.certifications as string[]) ?? [])),
+        q.conditions || ((extracted.conditions as string) ?? ""), source, q.rawText ?? null, json.str(flags), new Date().toISOString(),
+      ],
+    );
+    await db().run("UPDATE supplier_invitations SET status = 'responded' WHERE org_id = ? AND event_id = ? AND supplier_id = ?", [ctx.orgId, eventId, q.supplierId]);
+    await db().run("UPDATE sourcing_events SET status = CASE WHEN status IN ('draft','rfq_issued') THEN 'collecting' ELSE status END WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
+    const notes = [late ? `Received after the response date (${String(event.response_due).slice(0, 10)}).` : "", flags.length ? `Security flags: ${flags.map((f) => f.code).join(", ")}` : ""].filter(Boolean).join(" ");
+    await addEvent(ctx.orgId, q.supplierId, "quotation", late ? "Quotation recorded (late)" : "Quotation recorded", notes, ctx.name, { type: "sourcing_event", id: eventId });
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.quotation_recorded", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: flags.length ? "success (flagged)" : "success", detail: { source, late, flags: flags.map((f) => f.code) } });
+  });
+  return { id, flags, late };
 }
 
+/**
+ * Moves an event between its working states. An awarded event is final. While an award waits for approval
+ * the event can only be cancelled, which withdraws the award. A cancelled event can be reopened as a draft.
+ */
 export async function setEventStatus(ctx: Ctx, eventId: string, status: string) {
   assertCan(ctx, "sourcing.manage");
   if (!["draft", "collecting", "evaluating", "cancelled"].includes(status)) throw new ValidationError("Unknown status");
-  await db().run("UPDATE sourcing_events SET status = ? WHERE org_id = ? AND id = ?", [status, ctx.orgId, eventId]);
-  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.status_changed", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: "success", detail: { status } });
+  await db().tx(async () => {
+    const e = await db().get<{ status: string }>("SELECT status FROM sourcing_events WHERE org_id = ? AND id = ? FOR UPDATE", [ctx.orgId, eventId]);
+    if (!e) throw new NotFoundError("Sourcing event");
+    if (e.status === status) return;
+    if (e.status === "awarded") throw new ValidationError("This event is awarded, so its status is final. Start a new event if you need to source again.");
+    if (e.status === "cancelled" && status !== "draft") throw new ValidationError("A cancelled event can only be reopened as a draft.");
+    const pendingAward = await db().get("SELECT 1 FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending'", [ctx.orgId, eventId]);
+    if (pendingAward && status !== "cancelled") throw new ValidationError("An award is waiting for approval. Wait for the decision, or cancel the event to withdraw it.");
+    if (pendingAward) await supersedeApprovals(ctx.orgId, eventId, "award", ctx.userId, "Sourcing event cancelled");
+    await db().run("UPDATE sourcing_events SET status = ? WHERE org_id = ? AND id = ?", [status, ctx.orgId, eventId]);
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.status_changed", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: "success", detail: { from: e.status, status, awardWithdrawn: Boolean(pendingAward) } });
+  });
 }
 
 export interface Comparison {
@@ -444,6 +519,7 @@ export async function compareEvent(ctx: Ctx, eventId: string): Promise<Compariso
 export async function requestAward(ctx: Ctx, eventId: string, supplierId: string, note: string) {
   assertCan(ctx, "sourcing.manage");
   const { event, request } = await getEvent(ctx, eventId);
+  if (event.status === "cancelled" || event.status === "awarded") throw new ValidationError(`This event is ${event.status}, so it can't be awarded again.`);
   const cmp = await compareEvent(ctx, eventId);
   const row = cmp.rows.find((r) => r.supplierId === supplierId);
   if (!row) throw new ValidationError("That supplier has not submitted a proposal for this event.");
@@ -452,12 +528,14 @@ export async function requestAward(ctx: Ctx, eventId: string, supplierId: string
   const top = cmp.rows.find((r) => r.rank === 1);
   const justification = note.trim() || (top && top.supplierId !== supplierId ? "" : "Ranked first in the comparison.");
   if (top && top.supplierId !== supplierId && note.trim().length < 10) throw new ValidationError("Explain why you are not awarding the top-ranked proposal.");
-  await createApproval({
-    orgId: ctx.orgId, kind: "award", entityType: "sourcing_event", entityId: eventId,
-    title: `Award ${event.reference} to ${row.supplierName}`,
-    summary: `${request.title}. Landed cost ${row.landedCost != null ? `$${row.landedCost.toLocaleString("en-US")}` : "incomplete"}. ${justification}`,
-    amount: row.landedCost, requiredPermission: "commitments.approve", requestedBy: ctx.userId, requesterUserId: ctx.userId, payload: { supplierId, eventId },
+  await db().tx(async () => {
+    await createApproval({
+      orgId: ctx.orgId, kind: "award", entityType: "sourcing_event", entityId: eventId,
+      title: `Award ${event.reference} to ${row.supplierName}`,
+      summary: `${request.title}. Landed cost ${row.landedCost != null ? `$${row.landedCost.toLocaleString("en-US")}` : "incomplete"}. ${justification}`,
+      amount: row.landedCost, requiredPermission: "commitments.approve", requestedBy: ctx.userId, requesterUserId: ctx.userId, payload: { supplierId, eventId },
   });
   await db().run("UPDATE sourcing_events SET status = 'evaluating' WHERE org_id = ? AND id = ?", [ctx.orgId, eventId]);
   await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.award_requested", entityType: "sourcing_event", entityId: eventId, authorization: "permission:sourcing.manage", result: "pending_approval", detail: { supplierId } });
+  });
 }

@@ -52,7 +52,7 @@ export async function getOpportunity(ctx: Ctx, id: string) {
 async function loadDetectionInputs(orgId: string) {
   const supplierName = new Map((await db().all<{ id: string; name: string }>("SELECT id, name FROM suppliers WHERE org_id = ?", [orgId])).map((s) => [s.id, s.name]));
   const orders = await db().all<{ id: string; po_number: string; supplier_id: string; item: string; category: string; department: string; quantity: number; unit_price: number; shipping: number; ordered_on: string }>(
-    "SELECT * FROM purchase_orders WHERE org_id = ?",
+    "SELECT * FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled'",
     [orgId],
   );
   const quotes = await db().all<{ supplier_id: string; unit_price: number; received_at: string; item: string; risk: string }>(
@@ -171,10 +171,10 @@ export async function performanceOverview(ctx: Ctx) {
 export async function marketIntelligence(ctx: Ctx) {
   const items = await db().all<{ item: string; category: string; first_price: number; last_price: number; first_date: string; last_date: string; orders: number; spend: number }>(
     `SELECT item, category,
-       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = ? AND p2.item = p.item ORDER BY ordered_on ASC LIMIT 1) AS first_price,
-       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = ? AND p2.item = p.item ORDER BY ordered_on DESC LIMIT 1) AS last_price,
+       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = ? AND p2.status <> 'cancelled' AND p2.item = p.item ORDER BY ordered_on ASC LIMIT 1) AS first_price,
+       (SELECT unit_price FROM purchase_orders p2 WHERE p2.org_id = ? AND p2.status <> 'cancelled' AND p2.item = p.item ORDER BY ordered_on DESC LIMIT 1) AS last_price,
        MIN(ordered_on) AS first_date, MAX(ordered_on) AS last_date, COUNT(*) AS orders, SUM(total) AS spend
-     FROM purchase_orders p WHERE org_id = ? AND ordered_on >= ?::date GROUP BY item, category ORDER BY spend DESC`,
+     FROM purchase_orders p WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date GROUP BY item, category ORDER BY spend DESC`,
     [ctx.orgId, ctx.orgId, ctx.orgId, dateOffset(-365)],
   );
   const quotes = await db().all<{ item: string; supplier: string; unit_price: number; received_at: string }>(
@@ -183,7 +183,7 @@ export async function marketIntelligence(ctx: Ctx) {
     [ctx.orgId],
   );
   const series = await db().all<{ item: string; month: string; price: number }>(
-    `SELECT item, to_char(ordered_on, 'YYYY-MM') AS month, SUM(unit_price * quantity) / SUM(quantity) price FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY item, month ORDER BY month`,
+    `SELECT item, to_char(ordered_on, 'YYYY-MM') AS month, SUM(unit_price * quantity) / SUM(quantity) price FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date GROUP BY item, month ORDER BY month`,
     [ctx.orgId, dateOffset(-365)],
   );
   return {
@@ -197,10 +197,10 @@ export async function marketIntelligence(ctx: Ctx) {
 
 export async function spendReport(ctx: Ctx) {
   const o = ctx.orgId;
-  const byCategory = await db().all<{ label: string; spend: number; orders: number }>("SELECT category label, SUM(total) spend, COUNT(*) orders FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY category ORDER BY spend DESC", [o, dateOffset(-365)]);
-  const bySupplier = await db().all<{ label: string; spend: number; orders: number; id: string }>("SELECT s.name label, s.id, SUM(p.total) spend, COUNT(*) orders FROM purchase_orders p JOIN suppliers s ON s.id = p.supplier_id WHERE p.org_id = ? AND p.ordered_on >= ?::date GROUP BY s.id ORDER BY spend DESC", [o, dateOffset(-365)]);
-  const byDepartment = await db().all<{ label: string; spend: number; orders: number }>("SELECT department label, SUM(total) spend, COUNT(*) orders FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY department ORDER BY spend DESC", [o, dateOffset(-365)]);
-  const byMonth = await db().all<{ label: string; spend: number }>("SELECT to_char(ordered_on, 'YYYY-MM') label, SUM(total) spend FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY label ORDER BY label", [o, dateOffset(-365)]);
+  const byCategory = await db().all<{ label: string; spend: number; orders: number }>("SELECT category label, SUM(total) spend, COUNT(*) orders FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date GROUP BY category ORDER BY spend DESC", [o, dateOffset(-365)]);
+  const bySupplier = await db().all<{ label: string; spend: number; orders: number; id: string }>("SELECT s.name label, s.id, SUM(p.total) spend, COUNT(*) orders FROM purchase_orders p JOIN suppliers s ON s.id = p.supplier_id WHERE p.org_id = ? AND p.status <> 'cancelled' AND p.ordered_on >= ?::date GROUP BY s.id ORDER BY spend DESC", [o, dateOffset(-365)]);
+  const byDepartment = await db().all<{ label: string; spend: number; orders: number }>("SELECT department label, SUM(total) spend, COUNT(*) orders FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date GROUP BY department ORDER BY spend DESC", [o, dateOffset(-365)]);
+  const byMonth = await db().all<{ label: string; spend: number }>("SELECT to_char(ordered_on, 'YYYY-MM') label, SUM(total) spend FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date GROUP BY label ORDER BY label", [o, dateOffset(-365)]);
   const savings = (await db().get<{ estimated: number; realized: number; realized_count: number }>("SELECT COALESCE(SUM(CASE WHEN status != 'dismissed' THEN estimated_annual_savings END),0) estimated, COALESCE(SUM(realized_savings),0) realized, COUNT(realized_savings) realized_count FROM opportunities WHERE org_id = ?", [o]))!;
   const negotiated = await db().all<{ reference: string; supplier: string; baseline_price: number | null; supplier_price: number | null; quantity: number; quantity_period: string; status: string }>(
     "SELECT n.reference, s.name supplier, n.baseline_price, n.supplier_price, n.quantity, n.quantity_period, n.status FROM negotiations n JOIN suppliers s ON s.id = n.supplier_id WHERE n.org_id = ?",
@@ -214,7 +214,7 @@ export async function spendReport(ctx: Ctx) {
 
 export async function commandCenter(ctx: Ctx) {
   const o = ctx.orgId;
-  const spend = (await db().get<{ s: number }>("SELECT COALESCE(SUM(total),0) s FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date", [o, dateOffset(-365)]))!.s;
+  const spend = (await db().get<{ s: number }>("SELECT COALESCE(SUM(total),0) s FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date", [o, dateOffset(-365)]))!.s;
   const est = (await db().get<{ s: number }>("SELECT COALESCE(SUM(estimated_annual_savings),0) s FROM opportunities WHERE org_id = ? AND status NOT IN ('dismissed','realized')", [o]))!.s;
   const realized = (await db().get<{ s: number }>("SELECT COALESCE(SUM(realized_savings),0) s FROM opportunities WHERE org_id = ?", [o]))!.s;
   const activeSuppliers = (await db().get<{ c: number }>("SELECT COUNT(*) c FROM suppliers WHERE org_id = ? AND status IN ('approved','preferred','qualified')", [o]))!.c;
@@ -222,7 +222,7 @@ export async function commandCenter(ctx: Ctx) {
   const pending = (await db().get<{ c: number }>("SELECT COUNT(*) c FROM approvals WHERE org_id = ? AND status = 'pending'", [o]))!.c;
   const riskAlerts = (await db().get<{ c: number }>("SELECT COUNT(*) c FROM suppliers WHERE org_id = ? AND (risk = 'high' OR payment_hold = 1)", [o]))!.c
     + (await db().get<{ c: number }>("SELECT COUNT(*) c FROM opportunities WHERE org_id = ? AND kind = 'performance' AND status NOT IN ('dismissed','realized')", [o]))!.c;
-  const monthly = await db().all<{ month: string; spend: number }>("SELECT to_char(ordered_on, 'YYYY-MM') AS month, SUM(total) spend FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY month ORDER BY month", [o, dateOffset(-365)]);
+  const monthly = await db().all<{ month: string; spend: number }>("SELECT to_char(ordered_on, 'YYYY-MM') AS month, SUM(total) spend FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date GROUP BY month ORDER BY month", [o, dateOffset(-365)]);
   const recentActivity = await db().all<{ id: string; actor_type: string; actor_label: string; action: string; entity_type: string | null; entity_id: string | null; result: string; created_at: string }>(
     "SELECT id, actor_type, actor_label, action, entity_type, entity_id, result, created_at FROM audit_events WHERE org_id = ? ORDER BY created_at DESC LIMIT 8",
     [o],

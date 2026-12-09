@@ -187,6 +187,11 @@
   --field-inset: inset 0 1px 2px rgb(20 26 46 / 0.04);
   --field-ring: 0 0 0 4px rgb(76 96 196 / 0.14), 0 1px 2px rgb(76 96 196 / 0.12);
 
+  /* Printed documents (purchase orders) are always black on white, whatever the theme */
+  --print-paper: #ffffff;
+  --print-ink: #000000;
+  --print-muted: #444444;
+
   /* Guided tour: a soft navy veil, a periwinkle ring and glow around the spotlight */
   --tour-scrim: rgb(20 26 46 / 0.46);
   --tour-ring: rgb(124 141 226 / 0.95);

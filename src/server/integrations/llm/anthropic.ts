@@ -41,7 +41,8 @@ const DraftSchema = z.object({ body: z.string() });
 
 let client: Anthropic | null = null;
 function getClient(): Anthropic {
-  client ??= new Anthropic();
+  // A request that runs long falls back to the deterministic provider instead of holding a serverless function.
+  client ??= new Anthropic({ timeout: 30_000, maxRetries: 1 });
   return client;
 }
 
@@ -61,7 +62,7 @@ async function parse<T extends z.ZodType>(schema: T, prompt: string, effort: "lo
     return (response.parsed_output as z.infer<T> | null) ?? null;
   } catch (err) {
     if (err instanceof Anthropic.APIError) {
-      log.warn("Claude request failed; using deterministic provider", { status: err.status ?? "network" });
+      log.warn("Claude request failed; using deterministic provider", { status: err.status ?? (err instanceof Anthropic.APIConnectionTimeoutError ? "timeout" : "network") });
       return null;
     }
     throw err;

@@ -1,0 +1,166 @@
+/* Purchase orders: the list, the order page and the printable order document. */
+
+.ord-late,
+.ord-defects {
+  color: var(--warn);
+}
+.ord-receive {
+  border-top: 1px solid var(--line);
+}
+.ord-hist {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 10px var(--s5);
+}
+
+/* ---------- The order document ---------- */
+.po-doc {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--raised);
+  padding: var(--s6);
+  color: var(--ink);
+  font-size: 14px;
+}
+.po-doc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s5);
+  padding-bottom: var(--s5);
+  border-bottom: 2px solid var(--ink);
+}
+.po-doc-org {
+  font-family: var(--font-head);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.po-doc-id {
+  text-align: right;
+}
+.po-doc-kind {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.po-doc-number {
+  font-family: var(--font-head);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.po-doc-muted {
+  font-size: var(--t-sm);
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.po-doc-strong {
+  font-weight: 600;
+}
+.po-doc-label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+.po-doc-parties {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+  padding: var(--s5) 0;
+}
+.po-doc-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+.po-doc-lines th {
+  text-align: left;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink-3);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-strong);
+}
+.po-doc-lines td {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.po-doc-lines th.r,
+.po-doc-lines td.r {
+  text-align: right;
+  padding-left: var(--s4);
+}
+.po-doc-lines tfoot td {
+  border-bottom: 0;
+  padding: 8px 0 0;
+  color: var(--ink-2);
+}
+.po-doc-total td {
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink);
+}
+.po-doc-terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+  margin: var(--s5) 0 0;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.po-doc-terms dt {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.po-doc-terms dd {
+  margin: 2px 0 0;
+}
+.po-doc-foot {
+  margin: var(--s5) 0 0;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+@media (max-width: 640px) {
+  .po-doc {
+    padding: var(--s4);
+  }
+  .po-doc-head,
+  .po-doc-parties,
+  .po-doc-terms {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+  .po-doc-id {
+    text-align: left;
+  }
+}
+
+/* ---------- Printing: only the order document, in black on white ---------- */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .po-doc,
+  .po-doc * {
+    visibility: visible;
+  }
+  .po-doc {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: var(--print-paper);
+    color: var(--print-ink);
+  }
+  .po-doc-muted,
+  .po-doc-label,
+  .po-doc-kind,
+  .po-doc-lines th,
+  .po-doc-terms dt {
+    color: var(--print-muted);
+  }
+}

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { db } from "@/server/db/client";
 import { newId } from "@/shared/ids";
-import { assertCan, NotFoundError, ValidationError, type Ctx } from "./context";
+import { assertCan, can, ForbiddenError, NotFoundError, ValidationError, type Ctx } from "./context";
+
+export type DocumentEntity = "contract" | "supplier" | "purchase_request";
 import { recordAudit } from "./audit";
 
 // Vercel functions accept request bodies up to about 4.5 MB, so uploads are capped below that.
@@ -47,7 +49,7 @@ export function validateUpload(fileName: string, bytes: Uint8Array): { kind: Doc
 }
 
 /** Stores the original file, scoped to the organization. Call inside the caller's transaction. */
-export async function storeDocument(ctx: Ctx, p: { entityType: "contract" | "supplier"; entityId: string; fileName: string; bytes: Uint8Array }): Promise<string> {
+export async function storeDocument(ctx: Ctx, p: { entityType: DocumentEntity; entityId: string; fileName: string; bytes: Uint8Array }): Promise<string> {
   const v = validateUpload(p.fileName, p.bytes);
   const id = newId("doc");
   await db().run(
@@ -59,7 +61,7 @@ export async function storeDocument(ctx: Ctx, p: { entityType: "contract" | "sup
 
 export interface DocumentMeta {
   id: string;
-  entity_type: "contract" | "supplier";
+  entity_type: DocumentEntity;
   entity_id: string;
   file_name: string;
   content_type: string;
@@ -69,7 +71,7 @@ export interface DocumentMeta {
   created_at: string;
 }
 
-export async function listDocuments(ctx: Ctx, entityType: "contract" | "supplier", entityId: string): Promise<DocumentMeta[]> {
+export async function listDocuments(ctx: Ctx, entityType: DocumentEntity, entityId: string): Promise<DocumentMeta[]> {
   assertCan(ctx, "suppliers.read");
   return db().all<DocumentMeta>(
     `SELECT d.id, d.entity_type, d.entity_id, d.file_name, d.content_type, d.size_bytes, d.sha256, u.name AS uploaded_by_name, d.created_at
@@ -104,4 +106,33 @@ export async function deleteSupplierDocument(ctx: Ctx, id: string) {
   if (!d) throw new NotFoundError("Document");
   await db().run("DELETE FROM documents WHERE org_id = ? AND id = ?", [ctx.orgId, id]);
   await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "supplier.document_deleted", entityType: "supplier", entityId: d.entity_id, authorization: "permission:suppliers.manage", result: "success", detail: { documentId: id, fileName: d.file_name } });
+}
+
+/** Drawings, specifications and quotes attached to a purchase request, by its requester or someone who runs sourcing. */
+async function assertCanEditRequestFiles(ctx: Ctx, requestId: string) {
+  assertCan(ctx, "requests.create");
+  const r = await db().get<{ requester_id: string | null; status: string }>("SELECT requester_id, status FROM purchase_requests WHERE org_id = ? AND id = ?", [ctx.orgId, requestId]);
+  if (!r) throw new NotFoundError("Purchase request");
+  if (r.requester_id !== ctx.userId && !can(ctx, "sourcing.manage")) throw new ForbiddenError("Only the requester or someone who runs sourcing can change this request's attachments.");
+  return r;
+}
+
+export async function uploadRequestDocument(ctx: Ctx, requestId: string, fileName: string, bytes: Uint8Array): Promise<string> {
+  const r = await assertCanEditRequestFiles(ctx, requestId);
+  if (["closed", "cancelled"].includes(r.status)) throw new ValidationError(`This request is ${r.status}, so files can't be added.`);
+  const count = (await db().get<{ c: number }>("SELECT COUNT(*) c FROM documents WHERE org_id = ? AND entity_type = 'purchase_request' AND entity_id = ?", [ctx.orgId, requestId]))!.c;
+  if (count >= 20) throw new ValidationError("This request has 20 attachments. Delete some before adding more.");
+  return db().tx(async () => {
+    const id = await storeDocument(ctx, { entityType: "purchase_request", entityId: requestId, fileName, bytes });
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.document_uploaded", entityType: "purchase_request", entityId: requestId, authorization: "permission:requests.create", result: "success", detail: { documentId: id, fileName } });
+    return id;
+  });
+}
+
+export async function deleteRequestDocument(ctx: Ctx, id: string) {
+  const d = await db().get<{ entity_id: string; file_name: string }>("SELECT entity_id, file_name FROM documents WHERE org_id = ? AND id = ? AND entity_type = 'purchase_request'", [ctx.orgId, id]);
+  if (!d) throw new NotFoundError("Document");
+  await assertCanEditRequestFiles(ctx, d.entity_id);
+  await db().run("DELETE FROM documents WHERE org_id = ? AND id = ?", [ctx.orgId, id]);
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "request.document_deleted", entityType: "purchase_request", entityId: d.entity_id, authorization: "permission:requests.create", result: "success", detail: { documentId: id, fileName: d.file_name } });
 }

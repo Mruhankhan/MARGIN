@@ -390,7 +390,7 @@ export async function seedFixture(db: Db) {
     const orders: Row[] = [];
     const po = async (sid: string, item: string, cat: string, dept: string, qty: number, unit: number, shipping: number, daysAgo: number, promisedLag: number, lateBy: number, defects = 0) => {
       const id = `po_${poSeq}`;
-      const row = { id, org_id: O, supplier_id: sid, request_id: null, po_number: `PO-${poSeq++}`, item, category: cat, department: dept, quantity: qty, unit_price: unit, shipping, total: Math.round((qty * unit + shipping) * 100) / 100, status: daysAgo > 25 ? "received" : "issued", ordered_on: day(-daysAgo) };
+      const row = { id, org_id: O, supplier_id: sid, request_id: null, po_number: `PO-${poSeq++}`, item, category: cat, department: dept, quantity: qty, unit_price: unit, shipping, total: Math.round((qty * unit + shipping) * 100) / 100, status: daysAgo > 25 ? "delivered" : "issued", ordered_on: day(-daysAgo) };
       await ins("purchase_orders", row);
       orders.push(row);
       if (daysAgo > promisedLag) {

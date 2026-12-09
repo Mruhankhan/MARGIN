@@ -1,16 +1,18 @@
 import "@/styles/screens/governance.css";
+import "@/styles/screens/suppliers.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
-import { getRequest } from "@/server/services/procurement";
+import { getRequest, EDITABLE_REQUEST_STATUSES } from "@/server/services/procurement";
 import { can } from "@/server/services/context";
 import { listAudit } from "@/server/services/audit";
+import { listDocuments } from "@/server/services/documents";
 import { usd, num } from "@/shared/money";
 import { fmtDate, relative } from "@/shared/dates";
 import { PageHeader, Panel, StatusBadge, Dl, Empty, Avatar, Metrics, Metric } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/client/action-form";
 import { loadOr404 } from "@/components/server/load";
 import { actionLabel } from "@/components/labels";
-import { createEventAction, setRequestStatusAction } from "../../actions/procurement";
+import { createEventAction, setRequestStatusAction, uploadRequestDocumentAction, deleteRequestDocumentAction } from "../../actions/procurement";
 
 const STAGES = [
   { key: "submitted", label: "Submitted" },
@@ -65,9 +67,11 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const ctx = await requireCtx();
   const { id } = await params;
   const { request: r, items, events, negotiations } = await loadOr404(() => getRequest(ctx, id));
-  const history = await listAudit(ctx, { entityId: id, limit: 30 });
+  const [history, files] = await Promise.all([listAudit(ctx, { entityId: id, limit: 30 }), listDocuments(ctx, "purchase_request", id)]);
+  const canFiles = can(ctx, "requests.create") && (r.requester_id === ctx.userId || can(ctx, "sourcing.manage"));
   const canSource = can(ctx, "sourcing.manage");
   const open = !["closed", "cancelled"].includes(r.status);
+  const editable = EDITABLE_REQUEST_STATUSES.includes(r.status) && (r.requester_id === ctx.userId || canSource) && can(ctx, "requests.create") && !events.length && !negotiations.length;
   return (
     <>
       <PageHeader
@@ -86,6 +90,11 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         actions={
           open ? (
             <>
+              {editable ? (
+                <Link className="btn" href={`/app/requests/${r.id}/edit`}>
+                  Edit
+                </Link>
+              ) : null}
               {canSource ? (
                 <ActionForm action={createEventAction} inline>
                   <input type="hidden" name="requestId" value={r.id} />
@@ -134,6 +143,47 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                 <h3 className="gov-subhead">Context</h3>
                 <p className="mt-1 ink2">{r.description}</p>
               </>
+            ) : null}
+          </Panel>
+          <Panel title="Attachments" flush note="Drawings, specifications and reference quotes. Downloads are limited to your organization.">
+            {files.length ? (
+              <ul className="list-plain list-rows">
+                {files.map((doc) => (
+                  <li key={doc.id} className="sup-doc">
+                    <span className="sup-doc-main">
+                      <a className="link strong" href={`/app/documents/${doc.id}`}>
+                        {doc.file_name}
+                      </a>
+                      <span className="xs muted sup-doc-meta">
+                        {Math.max(1, Math.round(doc.size_bytes / 1024))} KB, {fmtDate(doc.created_at)}
+                        {doc.uploaded_by_name ? ` by ${doc.uploaded_by_name}` : ""}
+                      </span>
+                    </span>
+                    {canFiles ? (
+                      <ActionForm action={deleteRequestDocumentAction} inline confirm={`Remove ${doc.file_name}?`}>
+                        <input type="hidden" name="documentId" value={doc.id} />
+                        <Submit size="sm" variant="ghost">Remove</Submit>
+                      </ActionForm>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty title="No attachments">Attach drawings or specifications so suppliers and approvers see the same details.</Empty>
+            )}
+            {canFiles && open ? (
+              <div className="sup-panel-foot">
+                <ActionForm action={uploadRequestDocumentAction} resetOnSuccess>
+                  <input type="hidden" name="requestId" value={r.id} />
+                  <label className="field">
+                    <span className="field-label">Attach a PDF, DOCX or TXT file (up to 4 MB)</span>
+                    <input className="input" type="file" name="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required />
+                  </label>
+                  <div className="mt-2">
+                    <Submit size="sm" variant="default" pendingText="Uploading…">Attach</Submit>
+                  </div>
+                </ActionForm>
+              </div>
             ) : null}
           </Panel>
           <Panel title="Sourcing events" flush>

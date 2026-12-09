@@ -48,8 +48,18 @@ Copy `.env.example` to `.env.local`. In production, `DATABASE_URL`, `AUTH_SECRET
 
 ## What works and what needs credentials
 
-- **Built and tested:** Google sign-in, organizations, invitations, roles and approval limits, purchase requests routed by policy, sourcing events, proposal comparison, negotiations with policy checks, contract review (PDF, DOCX and text), purchase orders, delivery records, supplier performance from those records, supplier documents, approvals, notifications, the audit log, tenant isolation and CSV export.
-- **Built, needs your credentials to run:** sending and receiving supplier email through Gmail or Outlook, company lookup through OpenCorporates, and Claude for language tasks. Until they are configured, the Integrations page says so, and nothing claims an email was sent.
+- **Built and tested:** Google sign-in, organizations, invitations, roles and approval limits, purchase requests (editable before sourcing, with attachments) routed by policy, sourcing events, proposal comparison, awards, purchase orders raised from an award or a supplier (printable order document, supplier acknowledgement, emailing, cancellation and closing short), receipts with discrepancy notes, supplier performance from those records, negotiations with policy checks, contract review (PDF, DOCX and text), supplier documents, approvals, notifications, the audit log, the guided tour, tenant isolation and CSV export.
+- **Built, needs your credentials to run:** sending and receiving supplier email through Gmail or Outlook, company lookup through OpenCorporates, and Claude for language tasks. Until they are configured, the Integrations page says so, and nothing claims an email was sent. Gmail for customers outside your own Workspace also needs Google's verification of its restricted scopes.
 - **Not built:** ERP connectors and market price feeds. Market views use only prices from your own quotes and orders.
 
-Further reading: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md) (architecture), [docs/AUDIT.md](docs/AUDIT.md) (security and production-readiness audit) and [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+Further reading:
+
+- [docs/PRODUCTION_READINESS_AUDIT.md](docs/PRODUCTION_READINESS_AUDIT.md): the current audit, and what was fixed
+- [docs/REMAINING_BLOCKERS.md](docs/REMAINING_BLOCKERS.md): what's left before a public launch
+- [docs/PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md): environments, backups, rollback and monitoring
+- [docs/INTEGRATION_SETUP.md](docs/INTEGRATION_SETUP.md): each integration's status and how to verify it
+- [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) and [docs/PRODUCTION_TEST_RESULTS.md](docs/PRODUCTION_TEST_RESULTS.md)
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): provider setup, step by step
+- [docs/DEVELOPMENT_HANDOFF.md](docs/DEVELOPMENT_HANDOFF.md): architecture
+- [docs/AUDIT.md](docs/AUDIT.md): the first audit, kept for history
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)

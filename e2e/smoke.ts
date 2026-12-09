@@ -228,6 +228,81 @@ async function main() {
     check(await p2.getByText("Approved under your organization's rules.").isVisible(), "the approver's decision updated the request");
     await shot(p2, "09-request-approved");
 
+    // Scenario C: the finance approver can approve but can't run sourcing.
+    check((await p2.getByRole("button", { name: "Start sourcing" }).count()) === 0, "a finance approver isn't offered sourcing actions");
+
+    // Scenario B, continued: source, compare, award, order, confirm, receive.
+    await page.goto(requestUrl);
+    await page.getByRole("button", { name: "Start sourcing" }).click();
+    await page.waitForURL(/\/app\/sourcing\/(?!new)[^/]+$/);
+    const eventUrl = page.url();
+    check(true, "a sourcing event is created from the approved request");
+    await page.getByRole("checkbox", { name: /Keller Fasteners/ }).check();
+    await page.getByRole("button", { name: /Add selected|Add suppliers|Add to the list/ }).click();
+    await page.getByText(/added to the invitation list/).waitFor({ timeout: 15000 });
+    check(true, "a supplier is invited to the event");
+    await page.getByRole("button", { name: "Record a proposal" }).click();
+    await page.locator('select[name="supplierId"]').selectOption({ label: "Keller Fasteners" });
+    await page.fill('input[name="unitPrice"]', "2.4");
+    await page.fill('input[name="quantity"]', "4000");
+    await page.fill('input[name="shipping"]', "120");
+    await page.fill('input[name="taxesFees"]', "0");
+    await page.fill('input[name="deliveryDays"]', "10");
+    await page.fill('input[name="paymentTerms"]', "Net 30");
+    await page.getByRole("button", { name: "Record proposal" }).click();
+    await page.getByRole("link", { name: /Compare 1 proposal/ }).waitFor({ timeout: 15000 });
+    check(true, "a supplier proposal is recorded");
+    await page.goto(eventUrl.replace("/sourcing/", "/comparisons/"));
+    check(await page.getByText("Keller Fasteners").first().isVisible(), "the comparison lists the proposal");
+    await shot(page, "09b-comparison");
+    await page.getByRole("button", { name: "Request award" }).first().click();
+    await page.getByText("Award waiting for approval").waitFor({ timeout: 15000 });
+    await p2.goto(`${BASE}/app/approvals`);
+    await p2.getByRole("button", { name: "Approve" }).first().click();
+    await p2.waitForURL(/decided=/);
+    check(true, "the award is approved by someone else");
+
+    await page.goto(eventUrl);
+    await page.getByRole("button", { name: "Raise purchase order" }).click();
+    await page.getByText("The purchase order is waiting for approval.").waitFor({ timeout: 15000 });
+    check(true, "the purchase order is raised from the award, at the quoted price");
+    await p2.goto(`${BASE}/app/approvals`);
+    await p2.getByRole("button", { name: "Approve" }).first().click();
+    await p2.waitForURL(/decided=/);
+    check(await p2.getByText(/PO-\d+ created/).isVisible(), "approving the order issues a numbered purchase order");
+
+    await page.goto(`${BASE}/app/orders`);
+    await page.getByRole("link", { name: /^PO-\d+$/ }).first().click();
+    await page.waitForURL(/\/app\/orders\/po_/);
+    const orderUrl = page.url();
+    check(await page.getByText("$9,720.00").first().isVisible(), "the order document shows the quoted price and freight ($9,720)");
+    await page.fill('input[name="supplierReference"]', "KF-2231");
+    await page.getByRole("button", { name: "Record confirmation" }).click();
+    await page.getByText("KF-2231").waitFor({ timeout: 15000 });
+    await page.getByText("Acknowledged").first().waitFor({ timeout: 15000 });
+    await page.locator('input[name="deliveredDate"]').fill(new Date().toISOString().slice(0, 10));
+    await page.fill('input[name="quantity"]', "4000");
+    await page.getByRole("button", { name: "Record receipt" }).click();
+    // Wait for the page to show the saved result (the button's label changes while it saves, so its absence proves nothing).
+    await page.getByText("4,000 of 4,000").first().waitFor({ timeout: 15000 });
+    await page.reload();
+    check(await page.getByText("4,000 of 4,000").first().isVisible() && (await page.getByText("Delivered").first().isVisible()), "the delivery is recorded and the order is fully received");
+    await shot(page, "09c-order");
+    await page.goto(`${BASE}/app/performance`);
+    check(await page.getByText("Keller Fasteners").first().isVisible(), "supplier performance is computed from the recorded delivery");
+    await page.goto(`${BASE}/app/reports`);
+    check(await page.getByText(/9,720/).first().isVisible(), "spend reports include the delivered order");
+
+    // Scenario E: sign out, sign back in, and everything is still there.
+    await page.goto(`${BASE}/app`);
+    await page.getByRole("button", { name: "Sign out" }).first().click();
+    await page.waitForURL(/\/login/);
+    issuer.nextUser = { sub: "e2e-dana", email: "dana@acme-e2e.example", email_verified: true, name: "Dana Ortiz" };
+    await page.getByRole("link", { name: "Continue with Google" }).click();
+    await page.waitForURL(/\/app(\/|$|\?)/);
+    await page.goto(orderUrl);
+    check(await page.getByText("4,000 of 4,000").first().isVisible() && (await page.getByText("KF-2231").first().isVisible()), "records persist across sign-out and a new session");
+
     // An outsider who signs in without an invitation sees no organization.
     const third = await browser.newContext();
     const p3 = await third.newPage();

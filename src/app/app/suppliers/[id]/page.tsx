@@ -340,7 +340,11 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                       <tbody>
                         {d.orders.map((o) => (
                           <tr key={o.id}>
-                            <td className="cell-main">{o.po_number}</td>
+                            <td className="cell-main">
+                              <Link href={`/app/orders/${o.id}`} className="link-quiet">
+                                {o.po_number}
+                              </Link>
+                            </td>
                             <td>
                               {o.item}
                               <div className="cell-sub">{o.department}</div>
@@ -351,7 +355,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                             <td>{fmtDate(o.ordered_on)}</td>
                             <td>
                               <StatusBadge status={o.status} />
-                              {can(ctx, "sourcing.manage") && ["issued", "partially_delivered"].includes(o.status) ? (
+                              {can(ctx, "sourcing.manage") && ["issued", "acknowledged", "partially_delivered"].includes(o.status) ? (
                                 <Reveal label="Record delivery" size="sm" variant="ghost">
                                   <ActionForm action={recordDeliveryAction} className="stack">
                                     <input type="hidden" name="poId" value={o.id} />
@@ -366,6 +370,10 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                                     <label className="field">
                                       <span className="field-label">Defective units</span>
                                       <input className="input" type="number" name="defects" min="0" step="any" defaultValue={0} />
+                                    </label>
+                                    <label className="field">
+                                      <span className="field-label">Discrepancy note</span>
+                                      <input className="input" name="note" maxLength={1000} placeholder="Required when units are defective" />
                                     </label>
                                     <div>
                                       <Submit size="sm" variant="default">Save delivery</Submit>
@@ -650,7 +658,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <label className="field">
                   <span className="field-label">Status</span>
                   <div className="row">
-                    <select className="select" name="status" defaultValue={s.status}>
+                    <select key={s.status} className="select" name="status" defaultValue={s.status}>
                       {["prospect", "qualified", "approved", "preferred", "suspended"].map((v) => (
                         <option key={v} value={v}>
                           {statusLabel(v)}
@@ -666,7 +674,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <label className="field">
                   <span className="field-label">Risk</span>
                   <div className="row">
-                    <select className="select" name="risk" defaultValue={s.risk}>
+                    <select key={s.risk} className="select" name="risk" defaultValue={s.risk}>
                       {["low", "medium", "high", "unassessed"].map((v) => (
                         <option key={v} value={v}>
                           {statusLabel(v)}

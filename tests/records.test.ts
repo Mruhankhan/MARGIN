@@ -43,7 +43,9 @@ describe("purchase orders and deliveries", () => {
   it("records deliveries and computes performance from them", async () => {
     const po = await approvedPo();
     const buyer = await as("usr_buyer");
-    await recordDelivery(buyer, po.id, { deliveredDate: today(), quantity: 600, defects: 6 });
+    // Defective units need an explanation, so the supplier's record says what went wrong.
+    await expect(recordDelivery(buyer, po.id, { deliveredDate: today(), quantity: 600, defects: 6 })).rejects.toThrow(/Describe the defects/);
+    await recordDelivery(buyer, po.id, { deliveredDate: today(), quantity: 600, defects: 6, note: "Six housings with cracked flanges" });
     expect((await db().get<{ status: string }>("SELECT status FROM purchase_orders WHERE id = ?", [po.id]))!.status).toBe("partially_delivered");
     await recordDelivery(buyer, po.id, { deliveredDate: today(), quantity: 400 });
     expect((await db().get<{ status: string }>("SELECT status FROM purchase_orders WHERE id = ?", [po.id]))!.status).toBe("delivered");

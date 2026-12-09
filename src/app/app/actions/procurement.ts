@@ -2,8 +2,10 @@
 
 import { run, str, opt, list, bool, type ActionResult } from "./result";
 import { ValidationError } from "@/server/services/context";
+import { uploadRequestDocument, deleteRequestDocument } from "@/server/services/documents";
+import { rateLimit } from "@/server/security/rate-limit";
 import { recordDelivery, requestPurchaseOrder } from "@/server/services/orders";
-import { createRequest, setRequestStatus, createEvent, setInvitations, removeInvitation, generateRfq, issueRfq, recordQuotation, setEventStatus, requestAward, DuplicateRequestError } from "@/server/services/procurement";
+import { createRequest, updateRequest, setRequestStatus, createEvent, setInvitations, removeInvitation, generateRfq, issueRfq, recordQuotation, setEventStatus, requestAward, DuplicateRequestError } from "@/server/services/procurement";
 
 export async function createRequestAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   const res = await run(async (ctx) => {
@@ -30,6 +32,32 @@ export async function createRequestAction(_: ActionResult | null, fd: FormData):
     throw e;
   });
   return res;
+}
+
+export async function updateRequestAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  return run(async (ctx) => {
+    const id = str(fd, "id");
+    const out = await updateRequest(ctx, id, {
+      title: str(fd, "title"),
+      description: str(fd, "description"),
+      category: str(fd, "category"),
+      department: str(fd, "department"),
+      quantity: str(fd, "quantity"),
+      unit: str(fd, "unit") || "units",
+      recurrence: str(fd, "recurrence") || "one_time",
+      specifications: str(fd, "specifications"),
+      neededBy: opt(fd, "neededBy"),
+      deliveryLocation: opt(fd, "deliveryLocation"),
+      budgetTotal: str(fd, "budgetTotal"),
+      estimatedUnitPrice: str(fd, "estimatedUnitPrice"),
+      requiredCertifications: list(fd, "certifications"),
+      maxLeadTimeDays: str(fd, "maxLeadTimeDays"),
+    });
+    return {
+      redirect: `/app/requests/${id}`,
+      message: out.rerouted ? (out.status === "approved" ? "Changes saved. The request was routed again and approved by your rules." : "Changes saved. The request was routed for approval again.") : "Changes saved.",
+    };
+  }, ["/app"]);
 }
 
 export async function setRequestStatusAction(_: ActionResult | null, fd: FormData) {
@@ -130,7 +158,24 @@ export async function requestPurchaseOrderAction(_: ActionResult | null, fd: For
 
 export async function recordDeliveryAction(_: ActionResult | null, fd: FormData) {
   return run(async (ctx) => {
-    await recordDelivery(ctx, str(fd, "poId"), { deliveredDate: str(fd, "deliveredDate"), quantity: str(fd, "quantity"), defects: str(fd, "defects") || 0 });
+    await recordDelivery(ctx, str(fd, "poId"), { deliveredDate: str(fd, "deliveredDate"), quantity: str(fd, "quantity"), defects: str(fd, "defects") || 0, note: str(fd, "note") });
     return "Delivery recorded. Supplier performance is updated from it.";
   }, ["/app"]);
+}
+
+export async function uploadRequestDocumentAction(_: ActionResult | null, fd: FormData) {
+  return run(async (ctx) => {
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new ValidationError("Choose a PDF, DOCX or TXT file to upload.");
+    await rateLimit(`upload:${ctx.userId}`, 60, 3600);
+    await uploadRequestDocument(ctx, str(fd, "requestId"), file.name, new Uint8Array(await file.arrayBuffer()));
+    return `${file.name} attached.`;
+  }, ["/app/requests"]);
+}
+
+export async function deleteRequestDocumentAction(_: ActionResult | null, fd: FormData) {
+  return run(async (ctx) => {
+    await deleteRequestDocument(ctx, str(fd, "documentId"));
+    return "Attachment removed.";
+  }, ["/app/requests"]);
 }

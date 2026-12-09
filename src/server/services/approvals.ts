@@ -154,9 +154,12 @@ export async function decideApproval(ctx: Ctx, id: string, decision: "approve" |
     }
 
     if (a.kind === "purchase_order" && decision === "approve") {
-      const p = payload as { supplierId: string; quantity: number; unitPrice: number; item: string; department?: string; category?: string; promisedDate?: string | null; confirmDuplicate?: boolean };
+      const p = payload as {
+        supplierId: string; quantity: number; unitPrice: number; item: string; department?: string; category?: string; promisedDate?: string | null; confirmDuplicate?: boolean;
+        shipping?: number; unit?: string; eventId?: string | null; quotationId?: string | null; deliveryLocation?: string | null; paymentTerms?: string | null;
+      };
       const recent = await db().all<{ id: string; po_number: string; item: string; quantity: number; ordered_on: string; category: string }>(
-        "SELECT id, po_number, item, quantity, ordered_on, category FROM purchase_orders WHERE org_id = ? AND supplier_id = ? AND ordered_on >= ?::date",
+        "SELECT id, po_number, item, quantity, ordered_on, category FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND supplier_id = ? AND ordered_on >= ?::date",
         [ctx.orgId, p.supplierId, dateOffset(-14)],
       );
       const dups = findDuplicates({ title: p.item, category: "po", quantity: p.quantity, createdAt: now }, recent.map((r) => ({ id: r.id, title: r.item, category: "po", quantity: r.quantity, createdAt: r.ordered_on })), 14);
@@ -167,8 +170,10 @@ export async function decideApproval(ctx: Ctx, id: string, decision: "approve" |
       const seq = await nextSequence(ctx.orgId, "PO", 5001);
       const poId = newId("po");
       await db().run(
-        "INSERT INTO purchase_orders (id, org_id, supplier_id, request_id, approval_id, created_by, po_number, item, category, department, quantity, unit_price, shipping, total, status, ordered_on, promised_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        [poId, ctx.orgId, p.supplierId, a.entity_type === "purchase_request" ? a.entity_id : null, id, ctx.userId, `PO-${seq}`, p.item, p.category ?? "General", p.department ?? "Production", p.quantity, p.unitPrice, 0, round2(p.quantity * p.unitPrice), "issued", now.slice(0, 10), p.promisedDate ?? null],
+        `INSERT INTO purchase_orders (id, org_id, supplier_id, request_id, approval_id, created_by, po_number, item, category, department, quantity, unit_price, shipping, total, status, ordered_on, promised_date,
+           event_id, quotation_id, unit, delivery_location, payment_terms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [poId, ctx.orgId, p.supplierId, a.entity_type === "purchase_request" ? a.entity_id : null, id, ctx.userId, `PO-${seq}`, p.item, p.category ?? "General", p.department ?? "Production", p.quantity, p.unitPrice, p.shipping ?? 0, round2(p.quantity * p.unitPrice + (p.shipping ?? 0)), "issued", now.slice(0, 10), p.promisedDate ?? null,
+          p.eventId ?? null, p.quotationId ?? null, p.unit ?? "units", p.deliveryLocation ?? null, p.paymentTerms ?? null],
       );
       await addEvent(ctx.orgId, p.supplierId, "purchase_order", `PO-${seq} issued`, `${p.quantity} × ${p.item}`, ctx.name);
       effects.push(`PO-${seq} created`);

@@ -86,6 +86,17 @@ scripts/                   migrate.ts, reset-db.ts
 
 `integrations/llm/index.ts` uses Claude only when `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) and `MARGIN_MODEL` are set and `MARGIN_LLM` isn't `off`. Otherwise the deterministic provider answers. Claude handles command intent, quote extraction and message drafting; output is validated with zod and numbers are re-checked by domain code. No model reasoning is stored or shown.
 
+## Purchase orders
+
+- An order is requested from a supplier's page or, after an award is approved, from the sourcing event ("Raise purchase order", which takes the awarded quotation's price, quantity, freight and terms). Either way it becomes an approval; the PO is created and numbered (`PO-5001`…) only when someone whose limit covers it approves.
+- `/app/orders` lists every order with received and outstanding quantities. `/app/orders/[id]` holds:
+  - the printable order document (the print styles show only the document);
+  - the supplier's acknowledgement (their reference and confirmed date);
+  - emailing to the supplier's contact, recorded honestly;
+  - receipts with discrepancy notes (a note is required when units are defective);
+  - cancellation: with nothing received the order is `cancelled` and leaves spend; with part received the remainder is cancelled (`closed_short`), and the order's value drops to what arrived, keeping `original_total`.
+- Spend, price history, opportunity detection and duplicate checks exclude cancelled orders.
+
 ## Guided tour and help
 
 - Tutorials are defined once in `src/shared/tutorials.ts`: the full tour (six parts) and one guide each for Requests, Suppliers, Negotiations, Contracts and Approvals. Each step names a page (`route`) and an element (`target`, matched against a `data-tour` attribute on that page).
@@ -106,7 +117,7 @@ scripts/                   migrate.ts, reset-db.ts
 | `tests/reads` | Every list and report query, with and without data |
 | `e2e/smoke.ts` | The production build in Chromium, signed in through a local OpenID provider |
 
-`npm test` runs on PGlite; `npm run test:pg` runs the same 109 tests on a real PostgreSQL server. Neither touches a database whose name doesn't contain `test`. In tests, Google and Gmail are replaced by `tests/fake-oidc.ts` (an OpenID provider on localhost that signs RS256 tokens and checks PKCE) and `tests/fake-gmail.ts`. The application never uses either.
+`npm test` runs on PGlite; `npm run test:pg` runs the same tests on a real PostgreSQL server (124 as of this round; see `docs/PRODUCTION_TEST_RESULTS.md` for current numbers). Neither touches a database whose name doesn't contain `test`. In tests, Google and Gmail are replaced by `tests/fake-oidc.ts` (an OpenID provider on localhost that signs RS256 tokens and checks PKCE) and `tests/fake-gmail.ts`. The application never uses either.
 
 ## Verification done
 
@@ -120,5 +131,6 @@ scripts/                   migrate.ts, reset-db.ts
 - **ERP and market data:** no ERP connectors or market price feeds. Market views use only the organization's own quotes and orders.
 - **Reply checking frequency:** Vercel's Hobby plan runs the scheduled sync once a day. People can check on demand, and Pro plans can schedule it more often.
 - **File storage:** files are kept in PostgreSQL, 4 MB each. Larger files or high volumes would call for object storage.
+- **Approval emails and server-side pagination:** see P-M9 and P-M10 in `docs/PRODUCTION_READINESS_AUDIT.md`, and `docs/REMAINING_BLOCKERS.md`.
 - **Navigation feedback:** with the loading boundary removed (H10 in the audit), moving between pages shows no skeleton while the next page loads.
 - **Accessibility:** charts have a table view and keyboard-focusable points. There has been no full screen-reader audit.

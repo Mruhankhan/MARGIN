@@ -74,7 +74,7 @@ export async function listSuppliers(ctx: Ctx, f: SupplierFilters = {}): Promise<
   const rows = await db().all<SupplierRow>(`SELECT * FROM suppliers WHERE org_id = ? ${f.includeArchived ? "" : "AND archived_at IS NULL"} ORDER BY name`, [ctx.orgId]);
   const certs = await db().all<{ supplier_id: string; name: string }>("SELECT supplier_id, name FROM supplier_certifications WHERE org_id = ?", [ctx.orgId]);
   const spend = await db().all<{ supplier_id: string; total: number }>(
-    "SELECT supplier_id, SUM(total) total FROM purchase_orders WHERE org_id = ? AND ordered_on >= ?::date GROUP BY supplier_id",
+    "SELECT supplier_id, SUM(total) total FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND ordered_on >= ?::date GROUP BY supplier_id",
     [ctx.orgId, dateOffset(-365)],
   );
   const perf = await db().all<{ supplier_id: string; on_time: number }>(

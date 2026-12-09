@@ -35,7 +35,7 @@ export default async function NewNegotiationPage({ searchParams }: { searchParam
   const req = sp.request ? requests.find((r) => r.id === sp.request) : undefined;
   const lastPrice =
     sp.supplier && req
-      ? (await db().get<{ unit_price: number }>("SELECT unit_price FROM purchase_orders WHERE org_id = ? AND supplier_id = ? ORDER BY ordered_on DESC LIMIT 1", [ctx.orgId, sp.supplier]))?.unit_price
+      ? (await db().get<{ unit_price: number }>("SELECT unit_price FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND supplier_id = ? ORDER BY ordered_on DESC LIMIT 1", [ctx.orgId, sp.supplier]))?.unit_price
       : undefined;
 
   return (

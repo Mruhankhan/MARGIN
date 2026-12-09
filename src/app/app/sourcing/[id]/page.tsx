@@ -11,6 +11,9 @@ import { fmtDate, relative } from "@/shared/dates";
 import { PageHeader, Panel, StatusBadge, RiskBadge, Empty, Notice, Badge, Dl } from "@/components/ui";
 import { ActionForm, Submit, Reveal } from "@/components/client/action-form";
 import { loadOr404 } from "@/components/server/load";
+import { orderForEvent } from "@/server/services/orders";
+import { orderFromAwardAction } from "../../actions/orders";
+import { DateInput } from "@/components/client/date-input";
 import { inviteSuppliersAction, removeInvitationAction, generateRfqAction, issueRfqAction, recordQuoteAction, setEventStatusAction } from "../../actions/procurement";
 
 export default async function SourcingEventPage({ params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +28,9 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
   const candidates = (await listSuppliers(ctx, { category: r.category })).filter((s) => !invitedIds.has(s.id) && s.status !== "suspended");
   const others = (await listSuppliers(ctx)).filter((s) => !invitedIds.has(s.id) && s.status !== "suspended" && !candidates.some((c) => c.id === s.id));
   const pendingInvites = invitations.filter((i) => i.status === "selected" || i.status === "send_failed").length;
+  const awarded = e.status === "awarded" && e.awarded_supplier_id ? invitations.find((i) => i.supplier_id === e.awarded_supplier_id)?.supplier_name ?? quotations.find((q) => q.supplier_id === e.awarded_supplier_id)?.supplier_name ?? "the awarded supplier" : null;
+  const ordering = awarded ? await orderForEvent(ctx, e.id) : null;
+  const awardQuote = awarded ? [...quotations].reverse().find((q) => q.supplier_id === e.awarded_supplier_id) : undefined;
 
   const rfqPanel = (
     <Panel
@@ -209,6 +215,43 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
       <div className="grid-main-aside">
         {/* Main: once proposals arrive they lead; until then the RFQ does. */}
         <div className="stack">
+          {awarded ? (
+            <Panel title={`Awarded to ${awarded}`} note="The award was approved. The next step is the purchase order.">
+              {ordering?.order ? (
+                <div className="row wrap">
+                  <span className="small ink2">
+                    {ordering.order.po_number} was issued from this award.
+                  </span>
+                  <Link className="btn btn-sm" href={`/app/orders/${ordering.order.id}`}>
+                    Open {ordering.order.po_number}
+                  </Link>
+                </div>
+              ) : ordering?.pending ? (
+                <p className="small ink2">
+                  The purchase order is waiting for approval. <Link className="link" href="/app/approvals">Approval Center</Link>
+                </p>
+              ) : manage ? (
+                <ActionForm action={orderFromAwardAction} className="stack">
+                  <input type="hidden" name="eventId" value={e.id} />
+                  <p className="small ink2">
+                    {awardQuote?.unit_price != null
+                      ? `Orders ${num(awardQuote.quantity ?? r.quantity)} ${r.unit} at ${usd(awardQuote.unit_price, { cents: true })}${awardQuote.shipping ? ` plus ${usd(awardQuote.shipping)} freight` : ""}, as quoted. It goes to someone whose approval limit covers it.`
+                      : "The awarded proposal has no unit price yet. Record it before ordering."}
+                  </p>
+                  <label className="field">
+                    <span className="field-label">Deliver by</span>
+                    <DateInput className="input" name="promisedDate" />
+                    <span className="field-hint">{awardQuote?.delivery_days ? `Leave empty to use the quoted lead time (${awardQuote.delivery_days} days).` : "Optional."}</span>
+                  </label>
+                  <div>
+                    <Submit disabled={awardQuote?.unit_price == null}>Raise purchase order</Submit>
+                  </div>
+                </ActionForm>
+              ) : (
+                <p className="small muted">Someone who runs sourcing raises the purchase order.</p>
+              )}
+            </Panel>
+          ) : null}
           {quotations.length ? (
             <>
               {proposalsPanel}
@@ -302,12 +345,12 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
               ]}
             />
           </Panel>
-          {manage ? (
+          {manage && e.status !== "awarded" ? (
             <Panel title="Event status">
               <ActionForm action={setEventStatusAction}>
                 <input type="hidden" name="eventId" value={e.id} />
                 <div className="src-status-row">
-                  <select className="select" name="status" defaultValue={e.status} aria-label="Event status">
+                  <select key={e.status} className="select" name="status" defaultValue={e.status} aria-label="Event status">
                     <option value="draft">Draft</option>
                     <option value="collecting">Collecting</option>
                     <option value="evaluating">Evaluating</option>
