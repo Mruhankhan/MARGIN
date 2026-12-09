@@ -76,7 +76,7 @@ export const PolicyInput = z.object({
   allowedChannels: z.array(z.enum(["email", "portal"])).min(1),
   delegatedMaxRounds: z.coerce.number().int().min(1).max(10),
   scoringWeights: z.record(z.string(), z.coerce.number().min(0).max(100)),
-});
+}).refine((v) => v.approvalThreshold <= v.maxTotalPurchase, { message: "The approval threshold can't be higher than the largest allowed purchase, or nothing would ever need approval.", path: ["approvalThreshold"] });
 export type PolicyInputT = z.infer<typeof PolicyInput>;
 
 /** Only humans with policies.manage can change policy. Agents have no code path here. */

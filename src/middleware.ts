@@ -44,6 +44,7 @@ export function middleware(req: NextRequest) {
   const nonce = DYNAMIC.test(path) ? btoa(crypto.randomUUID()) : null;
   const policy = csp(nonce, dev);
   const headers = new Headers(req.headers);
+  headers.set("x-path", path + req.nextUrl.search);
   if (nonce) {
     headers.set("x-nonce", nonce);
     headers.set("content-security-policy", policy); // Next.js reads the nonce from here for its own scripts.

@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const fail = (code: string) => NextResponse.redirect(new URL(`/login?error=${code}`, url), 303);
   try {
-    await rateLimit(`oauth-start:${clientIp(req.headers)}`, 30, 600);
+    await rateLimit(`oauth-start:${clientIp(req.headers)}`, 120, 600);
     const invite = url.searchParams.get("invite");
     const { url: target, flow } = await beginGoogleFlow({
       returnTo: safeReturnTo(url.searchParams.get("returnTo")),

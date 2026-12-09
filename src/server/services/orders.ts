@@ -8,8 +8,12 @@ import { createApproval } from "./approval-store";
 import { addEvent } from "./suppliers";
 import { sendEmail } from "./mail";
 import { round2 } from "@/shared/money";
+import { isRealDate, latestToday } from "@/shared/dates";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a full date");
+const isoDate = z.string().refine(isRealDate, "Enter a real date.");
+// Quantities are stored to 3 decimals and prices to 4, so smaller values would round to zero.
+const qty = z.coerce.number({ message: "Enter a number" }).refine((v) => Number.isFinite(v) && v >= 0.001, "Quantity must be at least 0.001").refine((v) => v < 1e12, "That quantity is too large");
+const price = z.coerce.number({ message: "Enter a number" }).refine((v) => Number.isFinite(v) && v >= 0.0001, "Unit price must be greater than zero").refine((v) => v < 1e12, "That price is too large");
 
 export const PurchaseOrderInput = z.object({
   supplierId: z.string().min(1),
@@ -17,8 +21,8 @@ export const PurchaseOrderInput = z.object({
   item: z.string().trim().min(2, "Describe the item").max(200),
   category: z.string().trim().max(80).default("General"),
   department: z.string().trim().max(80).default("General"),
-  quantity: z.coerce.number().positive("Quantity must be greater than zero"),
-  unitPrice: z.coerce.number().positive("Unit price must be greater than zero"),
+  quantity: qty,
+  unitPrice: price,
   promisedDate: isoDate.optional().or(z.literal("")).transform((v) => v || null),
   shipping: z.coerce.number().min(0).default(0),
   unit: z.string().trim().max(20).default("units"),
@@ -46,15 +50,24 @@ export async function requestPurchaseOrder(ctx: Ctx, input: unknown): Promise<st
     if (!r) throw new NotFoundError("Purchase request");
     if (["pending_approval", "rejected", "cancelled", "closed"].includes(r.status)) throw new ValidationError(`The request is ${r.status.replace(/_/g, " ")}, so it can't be ordered against.`);
   }
+  if (p.promisedDate && p.promisedDate < new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)) throw new ValidationError("The delivery date is in the past.");
   const total = round2(p.quantity * p.unitPrice + p.shipping);
   const policy = await getPolicy(ctx.orgId);
   if (total > policy.maxTotalPurchase) throw new ValidationError(`$${total.toLocaleString("en-US")} is above your organization's largest allowed purchase ($${policy.maxTotalPurchase.toLocaleString("en-US")}).`);
   const entityId = p.requestId ?? p.supplierId;
-  const waiting = await db().all<{ payload: string }>("SELECT payload FROM approvals WHERE org_id = ? AND kind = 'purchase_order' AND status = 'pending' AND entity_id = ?", [ctx.orgId, entityId]);
-  if (waiting.some((w) => (JSON.parse(w.payload) as { supplierId?: string; item?: string }).supplierId === p.supplierId && (JSON.parse(w.payload) as { item?: string }).item?.toLowerCase() === p.item.toLowerCase())) {
-    throw new ValidationError("An order for this item from this supplier is already waiting for approval.");
-  }
   return db().tx(async () => {
+    // Serialise requests for the same award or request, so a double-click or two tabs can't create two orders.
+    await db().get("SELECT pg_advisory_xact_lock(hashtext(?))", [`po:${ctx.orgId}:${p.eventId ?? entityId}`]);
+    if (p.eventId) {
+      const issued = await db().get<{ po_number: string }>("SELECT po_number FROM purchase_orders WHERE org_id = ? AND event_id = ? AND status <> 'cancelled'", [ctx.orgId, p.eventId]);
+      if (issued) throw new ValidationError(`${issued.po_number} was already issued for this event.`);
+    }
+    const waiting = await db().all<{ payload: string }>("SELECT payload FROM approvals WHERE org_id = ? AND kind = 'purchase_order' AND status = 'pending' AND entity_id = ?", [ctx.orgId, entityId]);
+    const same = (w: { payload: string }) => {
+      const x = JSON.parse(w.payload) as { supplierId?: string; item?: string; eventId?: string };
+      return p.eventId ? x.eventId === p.eventId : x.supplierId === p.supplierId && x.item?.toLowerCase() === p.item.toLowerCase();
+    };
+    if (waiting.some(same)) throw new ValidationError(p.eventId ? "An order for this event is already waiting for approval." : "An order for this item from this supplier is already waiting for approval.");
     const id = await createApproval({
       orgId: ctx.orgId,
       kind: "purchase_order",
@@ -78,7 +91,7 @@ export async function requestPurchaseOrder(ctx: Ctx, input: unknown): Promise<st
 
 export const DeliveryInput = z.object({
   deliveredDate: isoDate,
-  quantity: z.coerce.number().positive("Enter the quantity received"),
+  quantity: qty,
   defects: z.coerce.number().min(0).default(0),
   note: z.string().trim().max(1000).default(""),
 });
@@ -90,7 +103,7 @@ export async function recordDelivery(ctx: Ctx, poId: string, input: unknown) {
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
   const v = parsed.data;
   if (v.defects > v.quantity) throw new ValidationError("Defective units can't exceed the quantity received.");
-  if (v.deliveredDate > new Date().toISOString().slice(0, 10)) throw new ValidationError("The delivery date can't be in the future.");
+  if (v.deliveredDate > latestToday()) throw new ValidationError("The delivery date can't be in the future.");
   await db().tx(async () => {
     const po = await db().get<{ id: string; po_number: string; supplier_id: string; quantity: number; promised_date: string | null; ordered_on: string; status: string }>(
       "SELECT id, po_number, supplier_id, quantity, promised_date, ordered_on, status FROM purchase_orders WHERE org_id = ? AND id = ? FOR UPDATE",
@@ -98,6 +111,7 @@ export async function recordDelivery(ctx: Ctx, poId: string, input: unknown) {
     );
     if (!po) throw new NotFoundError("Purchase order");
     if (po.status === "cancelled" || po.status === "closed_short") throw new ValidationError("This order is closed, so nothing more can be received against it.");
+    if (v.deliveredDate < String(po.ordered_on).slice(0, 10)) throw new ValidationError(`Goods can't arrive before the order was placed (${String(po.ordered_on).slice(0, 10)}).`);
     if (v.defects > 0 && !v.note) throw new ValidationError("Describe the defects, so the supplier record explains them.");
     const received = (await db().get<{ q: number | null }>("SELECT SUM(quantity) q FROM deliveries WHERE org_id = ? AND po_id = ?", [ctx.orgId, poId]))!.q ?? 0;
     if (received + v.quantity > po.quantity * 1.1) throw new ValidationError(`That would bring receipts to ${received + v.quantity}, more than the ${po.quantity} ordered.`);
@@ -135,10 +149,7 @@ export async function requestOrderFromAward(ctx: Ctx, eventId: string, input: { 
   );
   if (!e) throw new NotFoundError("Sourcing event");
   if (e.status !== "awarded" || !e.awarded_supplier_id) throw new ValidationError("Order from an event once its award is approved.");
-  const existing = await db().get<{ po_number: string }>("SELECT po_number FROM purchase_orders WHERE org_id = ? AND event_id = ? AND status <> 'cancelled'", [ctx.orgId, eventId]);
-  if (existing) throw new ValidationError(`${existing.po_number} was already issued for this event.`);
-  const pending = await db().all<{ payload: string }>("SELECT payload FROM approvals WHERE org_id = ? AND kind = 'purchase_order' AND status = 'pending' AND entity_id = ?", [ctx.orgId, e.request_id]);
-  if (pending.some((w) => (JSON.parse(w.payload) as { eventId?: string }).eventId === eventId)) throw new ValidationError("An order for this event is already waiting for approval.");
+  // Duplicate checks (an order already issued or waiting for this event) run under a lock in requestPurchaseOrder.
   const q = await db().get<{ id: string; unit_price: number | null; quantity: number | null; shipping: number | null; payment_terms: string | null; delivery_days: number | null }>(
     "SELECT id, unit_price, quantity, shipping, payment_terms, delivery_days FROM quotations WHERE org_id = ? AND event_id = ? AND supplier_id = ? ORDER BY received_at DESC LIMIT 1",
     [ctx.orgId, eventId, e.awarded_supplier_id],
@@ -253,6 +264,7 @@ export async function acknowledgeOrder(ctx: Ctx, id: string, input: unknown) {
     if (!o) throw new NotFoundError("Purchase order");
     if (!OPEN.includes(o.status)) throw new ValidationError(`This order is ${o.status.replace(/_/g, " ")}.`);
     if (o.acknowledged_at) throw new ValidationError("The supplier's acknowledgement is already recorded.");
+    if (!v.supplierReference && !v.confirmedDate) throw new ValidationError("Enter the supplier's order reference or the delivery date they confirmed.");
     await db().run(
       "UPDATE purchase_orders SET acknowledged_at = ?, acknowledged_by = ?, supplier_reference = ?, confirmed_date = ?::date, status = CASE WHEN status = 'issued' THEN 'acknowledged' ELSE status END WHERE org_id = ? AND id = ?",
       [new Date().toISOString(), ctx.userId, v.supplierReference || null, v.confirmedDate, ctx.orgId, id],
@@ -333,7 +345,7 @@ export async function sendOrder(ctx: Ctx, id: string): Promise<{ ok: boolean; me
   } else {
     await db().run("UPDATE purchase_orders SET send_error = ? WHERE org_id = ? AND id = ?", [out.reason, ctx.orgId, id]);
   }
-  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "purchase_order.sent", entityType: "purchase_order", entityId: id, authorization: "permission:communications.send", result: out.ok ? "success" : "not_sent", detail: out.ok ? { to: d.contact!.email } : { reason: out.reason } });
+  await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: out.ok ? "purchase_order.sent" : "purchase_order.send_failed", entityType: "purchase_order", entityId: id, authorization: "permission:communications.send", result: out.ok ? "success" : "not_sent", detail: out.ok ? { to: d.contact!.email } : { reason: out.reason } });
   return out.ok ? { ok: true, message: `${d.order.po_number} emailed to ${d.contact!.email} from ${out.from}.` } : { ok: false, message: out.reason };
 }
 

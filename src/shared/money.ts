@@ -15,8 +15,10 @@ export function usd(n: number | null | undefined, opts: { cents?: boolean; compa
   }).format(n);
 }
 
-export function num(n: number | null | undefined, digits = 0): string {
+/** A number with thousands separators. Quantities can be fractional (2.5 boxes), so up to 3 decimals show unless digits is set. */
+export function num(n: number | null | undefined, digits?: number): string {
   if (n === null || n === undefined || Number.isNaN(n)) return "—";
+  if (digits === undefined) return new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(Number(n));
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
 }
 

@@ -390,6 +390,10 @@
   margin-bottom: var(--space-xs);
   padding: 0;
 }
+/* Every section of a form gets the same breathing room above its heading. */
+.fieldset-plain + .fieldset-plain {
+  margin-top: var(--space-md, 1.5rem);
+}
 .choice-list {
   display: grid;
   gap: var(--space-xs);
@@ -416,8 +420,8 @@
   max-width: 28rem;
 }
 .nf h1 {
-  font-family: var(--font-display);
-  font-weight: 400;
+  font-family: var(--font-head);
+  font-weight: 600;
   font-size: var(--text-display-s);
   line-height: 1.05;
   letter-spacing: -0.02em;

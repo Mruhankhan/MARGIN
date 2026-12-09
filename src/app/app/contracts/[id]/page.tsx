@@ -1,4 +1,5 @@
 import "@/styles/screens/intel.css";
+import { recordTitle } from "@/server/services/titles";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getContract } from "@/server/services/contracts";
@@ -12,6 +13,10 @@ import { CLAUSE_TYPES } from "@/server/domain/contracts";
 import { reviewClauseAction, requestExecutionAction } from "../../actions/other";
 
 const TYPE_LABEL: Record<string, string> = CLAUSE_TYPES;
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: await recordTitle("contract", (await params).id, "Contract") };
+}
 
 export default async function ContractPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string }> }) {
   const ctx = await requireCtx();
@@ -38,7 +43,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
               {c.supplier_name ? `, ${c.supplier_name}` : ""}
             </span>
             <StatusBadge status={c.status} />
-            {c.execution_status !== "not_requested" ? <StatusBadge status={c.execution_status} prefix="Execution" /> : null}
+            {c.execution_status !== "not_requested" ? <StatusBadge status={c.execution_status === "executed" ? "executed" : c.execution_status} prefix={c.execution_status === "executed" ? undefined : "Execution"} /> : null}
           </span>
         }
         actions={
@@ -108,7 +113,7 @@ export default async function ContractPage({ params, searchParams }: { params: P
                           {cl.suggested_revision}
                         </div>
                       ) : null}
-                      {cl.reviewed_by_name ? <div className="xs muted mt-2">Reviewed by {cl.reviewed_by_name} {relative(cl.reviewed_at)}</div> : null}
+                      {cl.reviewed_by_name ? <div className="xs muted mt-2">Reviewed by {cl.reviewed_by_name}{cl.reviewed_at ? ` ${relative(cl.reviewed_at)}` : ""}</div> : null}
                       {manage && cl.severity !== "info" ? (
                         <ActionForm action={reviewClauseAction} inline className="mt-2">
                           <input type="hidden" name="clauseId" value={cl.id} />

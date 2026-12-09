@@ -1,4 +1,7 @@
 import "@/styles/screens/governance.css";
+import { db } from "@/server/db/client";
+import { recordTitle } from "@/server/services/titles";
+import { FileInput } from "@/components/client/file-input";
 import "@/styles/screens/suppliers.css";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
@@ -63,11 +66,16 @@ function Progress({ status }: { status: string }) {
   );
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: await recordTitle("request", (await params).id, "Purchase request") };
+}
+
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
   const { id } = await params;
   const { request: r, items, events, negotiations } = await loadOr404(() => getRequest(ctx, id));
   const [history, files] = await Promise.all([listAudit(ctx, { entityId: id, limit: 30 }), listDocuments(ctx, "purchase_request", id)]);
+  const rejection = r.status === "rejected" ? await db().get<{ decision_note: string | null }>("SELECT decision_note FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'purchase_request' AND status = 'rejected' ORDER BY decided_at DESC LIMIT 1", [ctx.orgId, r.id]) : null;
   const canFiles = can(ctx, "requests.create") && (r.requester_id === ctx.userId || can(ctx, "sourcing.manage"));
   const canSource = can(ctx, "sourcing.manage");
   const open = !["closed", "cancelled"].includes(r.status);
@@ -95,7 +103,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                   Edit
                 </Link>
               ) : null}
-              {canSource ? (
+              {canSource && !["pending_approval", "rejected"].includes(r.status) ? (
                 <ActionForm action={createEventAction} inline>
                   <input type="hidden" name="requestId" value={r.id} />
                   <Submit pendingText="Creating…">{events.length ? "New sourcing event" : "Start sourcing"}</Submit>
@@ -177,7 +185,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                   <input type="hidden" name="requestId" value={r.id} />
                   <label className="field">
                     <span className="field-label">Attach a PDF, DOCX or TXT file (up to 4 MB)</span>
-                    <input className="input" type="file" name="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required />
+                    <FileInput className="input" name="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required />
                   </label>
                   <div className="mt-2">
                     <Submit size="sm" variant="default" pendingText="Uploading…">Attach</Submit>
@@ -250,10 +258,12 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               {r.status === "pending_approval"
                 ? "Waiting for someone whose approval limit covers the estimated value. Sourcing can start once it's approved."
                 : r.status === "rejected"
-                  ? "Rejected. The approver's reason is in the history below. You can reopen it to route it again."
+                  ? `Rejected${rejection?.decision_note ? `: "${rejection.decision_note}"` : "."} Edit or reopen it to route it again.`
                   : r.status === "cancelled"
                     ? "Cancelled."
-                    : "Approved under your organization's rules."}
+                    : ["approved", "sourcing", "negotiating", "awarded", "closed"].includes(r.status)
+                      ? "Approved under your organization's rules."
+                      : "Submitted. Its approval status will show here once it has been routed."}
             </p>
             {r.approval_id && r.status === "pending_approval" ? (
               <p className="mt-2">

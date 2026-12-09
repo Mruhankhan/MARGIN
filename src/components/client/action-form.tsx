@@ -1,11 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { ActionResult } from "@/app/app/actions/result";
 
 type Action = (prev: ActionResult | null, fd: FormData) => Promise<ActionResult>;
+
+/** Whether the surrounding ActionForm is waiting for the server. */
+const PendingContext = createContext(false);
 
 /**
  * Wraps a server action. Shows pending state, the error returned by the server
@@ -29,24 +32,32 @@ export function ActionForm({
   inline?: boolean;
   showMessage?: boolean;
 }) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   const router = useRouter();
   useEffect(() => {
-    if (state?.ok && resetOnSuccess) ref.current?.reset();
+    // After a success the form starts fresh (fields go back to their saved defaults); after a refusal it keeps what was typed.
+    if (state?.ok && (resetOnSuccess ?? true)) ref.current?.reset();
     if (state?.ok && state.redirect) router.push(state.redirect);
   }, [state, resetOnSuccess, router]);
   return (
     <form
       ref={ref}
-      action={formAction}
       className={className}
       style={inline ? { display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" } : undefined}
       onSubmit={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
+        // Submitted by hand rather than through <form action>: React resets an action form after every
+        // submission, which wiped what people typed whenever the server refused it. The pressed button's
+        // name and value are included (approve or reject, a status), and a second submit while waiting is ignored.
+        e.preventDefault();
+        if (pending) return;
+        if (confirm && !window.confirm(confirm)) return;
+        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        const fd = new FormData(e.currentTarget, submitter && submitter.form === e.currentTarget ? submitter : undefined);
+        startTransition(() => formAction(fd));
       }}
     >
-      {children}
+      <PendingContext.Provider value={pending}>{children}</PendingContext.Provider>
       {state && !state.ok && state.error ? (
         <div className="notice mt-3" data-tone="bad" role="alert" style={inline ? { flexBasis: "100%" } : undefined}>
           <span>{state.error}</span>
@@ -62,10 +73,35 @@ export function ActionForm({
 }
 
 export function Submit({ children, variant = "primary", size, pendingText, name, value, disabled, title }: { children: ReactNode; variant?: "primary" | "default" | "danger" | "ghost"; size?: "sm"; pendingText?: string; name?: string; value?: string; disabled?: boolean; title?: string }) {
-  const { pending } = useFormStatus();
+  const formPending = useFormStatus().pending;
+  const pending = useContext(PendingContext) || formPending;
   const cls = `btn ${variant === "primary" ? "btn-primary" : variant === "danger" ? "btn-danger" : variant === "ghost" ? "btn-ghost" : ""} ${size === "sm" ? "btn-sm" : ""}`;
   return (
-    <button type="submit" className={cls} disabled={pending || disabled} aria-busy={pending} name={name} value={value} title={title}>
+    <button
+      type="submit"
+      className={cls}
+      disabled={pending || disabled}
+      aria-busy={pending}
+      name={name}
+      value={value}
+      title={title}
+      onClick={(e) => {
+        // A form action's data doesn't reliably include which button was pressed, so when the
+        // button carries a choice (approve or reject, a status), copy it into a hidden field first.
+        if (!name) return;
+        const form = e.currentTarget.form;
+        if (!form) return;
+        let field = form.querySelector<HTMLInputElement>(`input[type="hidden"][data-submitter="${name}"]`);
+        if (!field) {
+          field = document.createElement("input");
+          field.type = "hidden";
+          field.name = name;
+          field.dataset.submitter = name;
+          form.appendChild(field);
+        }
+        field.value = value ?? "";
+      }}
+    >
       {pending ? pendingText ?? "Working…" : children}
     </button>
   );

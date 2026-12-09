@@ -1,4 +1,5 @@
 import "@/styles/screens/sourcing.css";
+import { recordTitle } from "@/server/services/titles";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getEvent, compareEvent } from "@/server/services/procurement";
@@ -11,6 +12,10 @@ import { ActionForm, Submit } from "@/components/client/action-form";
 import { HBars } from "@/components/client/charts";
 import { loadOr404 } from "@/components/server/load";
 import { requestAwardAction } from "../../actions/procurement";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: `Compare: ${await recordTitle("event", (await params).id, "Proposal comparison")}` };
+}
 
 export default async function ComparisonPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
@@ -69,6 +74,11 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                             {q.supplierName}
                           </Link>
                           {q.rank === 1 ? <Badge tone="brand">Ranked first</Badge> : null}
+                          {cmp.flags[q.supplierId]?.length ? (
+                            <Badge tone="bad" title="The proposal text contained suspicious content. Check it before relying on this proposal.">
+                              Flagged: {cmp.flags[q.supplierId].join(", ").replace(/_/g, " ")}
+                            </Badge>
+                          ) : null}
                         </div>
                       </th>
                     ))}
@@ -200,7 +210,16 @@ export default async function ComparisonPage({ params }: { params: Promise<{ id:
                           <ActionForm action={requestAwardAction}>
                             <input type="hidden" name="eventId" value={e.id} />
                             <input type="hidden" name="supplierId" value={q.supplierId} />
-                            {q.rank !== 1 ? <textarea className="textarea src-award-note" name="note" aria-label={`Reason for choosing ${q.supplierName}`} placeholder="Why not the top-ranked proposal?" /> : <input type="hidden" name="note" value="" />}
+                            {q.rank !== 1 || cmp.flags[q.supplierId]?.length ? (
+                              <textarea
+                                className="textarea src-award-note"
+                                name="note"
+                                aria-label={`Reason for choosing ${q.supplierName}`}
+                                placeholder={cmp.flags[q.supplierId]?.length ? "This proposal was flagged. Why do you trust it?" : "Why not the top-ranked proposal?"}
+                              />
+                            ) : (
+                              <input type="hidden" name="note" value="" />
+                            )}
                             <div className="mt-2">
                               <Submit variant={q.rank === 1 ? "primary" : "default"} size="sm">
                                 Request award

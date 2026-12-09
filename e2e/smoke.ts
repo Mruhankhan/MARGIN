@@ -228,6 +228,24 @@ async function main() {
     check(await p2.getByText("Approved under your organization's rules.").isVisible(), "the approver's decision updated the request");
     await shot(p2, "09-request-approved");
 
+    // Rejecting really rejects (a QA agent found Reject recorded as Approve): a second request, refused with a reason.
+    await page.goto(`${BASE}/app/requests/new`);
+    await page.fill('input[name="title"]', "Spare motor brushes");
+    await page.fill('input[name="category"]', "Electrical");
+    await page.locator('select[name="department"]').selectOption({ index: 1 });
+    await page.fill('input[name="quantity"]', "1000");
+    await page.fill('input[name="estimatedUnitPrice"]', "9");
+    await page.getByRole("button", { name: /Submit request/ }).click();
+    await page.waitForURL(/\/app\/requests\/pr_/);
+    const rejectUrl = page.url();
+    await p2.goto(`${BASE}/app/approvals`);
+    const card = p2.locator(".gov-queue > *").filter({ hasText: "Spare motor brushes" }).first();
+    await card.locator('[name="note"]').fill("Use the stock in the Plant 2 store first");
+    await card.getByRole("button", { name: "Reject" }).click();
+    await p2.waitForURL(/decided=/);
+    await p2.goto(rejectUrl);
+    check(await p2.getByText(/^Rejected/).first().isVisible(), "Reject records a rejection, not an approval");
+
     // Scenario C: the finance approver can approve but can't run sourcing.
     check((await p2.getByRole("button", { name: "Start sourcing" }).count()) === 0, "a finance approver isn't offered sourcing actions");
 

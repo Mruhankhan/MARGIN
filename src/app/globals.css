@@ -181,9 +181,9 @@
   --field-bg: #f6f7fc;
   --field-bg-hover: #f1f3fb;
   --field-bg-focus: #ffffff;
-  --field-line: #dcdfeb;
-  --field-line-hover: #c3c8dc;
-  --field-placeholder: #8e95ab;
+  --field-line: #9a9fb2; /* 3:1 against the surfaces: a field's edge must be visible */
+  --field-line-hover: #7d8399;
+  --field-placeholder: #6b7289; /* 4.5:1 on the field wash */
   --field-inset: inset 0 1px 2px rgb(20 26 46 / 0.04);
   --field-ring: 0 0 0 4px rgb(76 96 196 / 0.14), 0 1px 2px rgb(76 96 196 / 0.12);
 
@@ -255,9 +255,9 @@ html[data-theme="dark"] {
   --field-bg: #171c2a;
   --field-bg-hover: #1b2131;
   --field-bg-focus: #1e2436;
-  --field-line: #2f3648;
-  --field-line-hover: #434b62;
-  --field-placeholder: #7a8197;
+  --field-line: #5b6378;
+  --field-line-hover: #707891;
+  --field-placeholder: #8f96ab;
   --field-inset: inset 0 1px 2px rgb(0 0 0 / 0.25);
   --field-ring: 0 0 0 4px rgb(127 147 234 / 0.22);
   --tour-scrim: rgb(4 6 12 / 0.62);
@@ -265,6 +265,34 @@ html[data-theme="dark"] {
   --tour-glow: 0 0 0 5px rgb(127 147 234 / 0.25), 0 10px 40px rgb(127 147 234 / 0.28);
   --tour-card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 48px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(127 147 234 / 0.16);
   color-scheme: dark;
+}
+
+/* The marketing page and the sign-in frame always wear daylight, even when the app theme is dark. */
+html[data-theme="dark"] .auth,
+html[data-theme="dark"] .mk {
+  color-scheme: light;
+  --field-edge: #9a9fb2;
+  --field-bg: #f6f7fc;
+  --field-bg-hover: #f1f3fb;
+  --field-bg-focus: #ffffff;
+  --field-line: #9a9fb2;
+  --field-line-hover: #7d8399;
+  --field-placeholder: #6b7289;
+  --field-inset: inset 0 1px 2px rgb(20 26 46 / 0.04);
+  --field-ring: 0 0 0 4px rgb(76 96 196 / 0.14), 0 1px 2px rgb(76 96 196 / 0.12);
+  --copper: #7a66d6;
+  --copper-ink: #5a46b5;
+  --copper-tint: #eeeafb;
+  --good: #1e6a48;
+  --good-tint: #e2f2ea;
+  --warn: #85560f;
+  --warn-tint: #f8ecd6;
+  --bad: #a0322a;
+  --bad-tint: #fae5e2;
+  --info: #1d6690;
+  --info-tint: #e3f0f8;
+  --shadow-pop: 0 1px 2px rgb(20 26 46 / 0.06), 0 18px 44px -12px rgb(62 76 140 / 0.28);
+  --shadow-lift: 0 1px 2px rgb(20 26 46 / 0.05), 0 6px 18px -10px rgb(62 76 140 / 0.18);
 }
 
 *,

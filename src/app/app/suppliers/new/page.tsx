@@ -132,20 +132,25 @@ export default async function NewSupplierPage({ searchParams }: { searchParams: 
           <fieldset className="fieldset">
             <legend>Capabilities</legend>
             <div className="field">
-              <span className="field-label">Categories</span>
-              <div className="sup-checks">
-                {opts.categories.map((c) => (
-                  <label key={c} className="checkline">
-                    <input type="checkbox" name="categories" value={c} />
-                    {c}
-                  </label>
-                ))}
-              </div>
+              {opts.categories.length ? (
+                <>
+                  <span className="field-label">Categories</span>
+                  <div className="sup-checks">
+                    {opts.categories.map((c) => (
+                      <label key={c} className="checkline">
+                        <input type="checkbox" name="categories" value={c} />
+                        {c}
+                      </label>
+                    ))}
+                  </div>
+                </>
+              ) : null}
             </div>
             <div className="form-grid mt-4">
               <label className="field span-2">
-                <span className="field-label">Other categories</span>
-                <input className="input" name="otherCategories" placeholder="Comma separated" />
+                <span className="field-label">{opts.categories.length ? "Other categories" : "Categories"}</span>
+                <input className="input" name="otherCategories" placeholder="Machined parts, Packaging" required={!opts.categories.length} />
+                <span className="field-hint">{opts.categories.length ? "Comma separated, for anything not listed above." : "What you buy from them, comma separated. At least one is needed."}</span>
               </label>
               <label className="field">
                 <span className="field-label">Minimum order quantity</span>

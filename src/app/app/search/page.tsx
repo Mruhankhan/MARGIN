@@ -16,6 +16,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     { title: "Sourcing events", items: r.events.map((s) => ({ href: `/app/sourcing/${s.id}`, title: s.title, sub: s.reference, status: s.status })) },
     { title: "Negotiations", items: r.negotiations.map((s) => ({ href: `/app/negotiations/${s.id}`, title: s.supplier_name, sub: `${s.reference}, ${s.objective}`, status: s.status })) },
     { title: "Contracts", items: r.contracts.map((s) => ({ href: `/app/contracts/${s.id}`, title: s.title, sub: s.reference, status: s.status })) },
+    { title: "Purchase orders", items: r.orders.map((s) => ({ href: `/app/orders/${s.id}`, title: `${s.po_number}: ${s.item}`, sub: s.supplier_name, status: s.status })) },
   ];
   const total = sections.reduce((a, s) => a + s.items.length, 0);
   return (

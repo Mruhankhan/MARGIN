@@ -76,7 +76,7 @@ async function activeAdminCount(orgId: string): Promise<number> {
  * Invites someone by email. Returns the one-time link: only its hash is stored, so the
  * link can be shown once (and emailed if a mailbox is connected), never recovered later.
  */
-export async function inviteMember(ctx: Ctx, input: unknown): Promise<{ invitationId: string; token: string; expiresAt: string }> {
+export async function inviteMember(ctx: Ctx, input: unknown): Promise<{ invitationId: string; token: string; expiresAt: string; replaced?: boolean }> {
   assertCan(ctx, "members.manage");
   const parsed = InviteInput.safeParse(input);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
@@ -90,16 +90,17 @@ export async function inviteMember(ctx: Ctx, input: unknown): Promise<{ invitati
   const id = newId("inv");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + INVITATION_DAYS * 86_400_000).toISOString();
+  let replaced = 0;
   await db().tx(async () => {
-    // A newer invitation replaces any open one for the same address.
-    await db().run("UPDATE invitations SET revoked_at = ? WHERE org_id = ? AND lower(email) = ? AND accepted_at IS NULL AND revoked_at IS NULL", [now.toISOString(), ctx.orgId, v.email]);
+    // A newer invitation replaces any open one for the same address; the earlier link stops working.
+    replaced = (await db().run("UPDATE invitations SET revoked_at = ? WHERE org_id = ? AND lower(email) = ? AND accepted_at IS NULL AND revoked_at IS NULL", [now.toISOString(), ctx.orgId, v.email])).changes;
     await db().run(
       "INSERT INTO invitations (id, org_id, email, role, approval_limit, title, token_hash, invited_by, expires_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
       [id, ctx.orgId, v.email, v.role, v.approvalLimit, v.title, sha256(token), ctx.userId, expiresAt, now.toISOString()],
     );
     await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "member.invited", entityType: "invitation", entityId: id, authorization: "permission:members.manage", result: "success", detail: { email: v.email, role: v.role, approvalLimit: v.approvalLimit } });
   });
-  return { invitationId: id, token, expiresAt };
+  return { invitationId: id, token, expiresAt, replaced: replaced > 0 };
 }
 
 export async function revokeInvitation(ctx: Ctx, invitationId: string) {

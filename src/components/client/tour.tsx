@@ -229,6 +229,8 @@ function TourOverlay({ run, setRun, save }: { run: Running; setRun: (r: Running 
   const stop = useCallback(() => {
     save(run.id, "skipped", run.index);
     setRun(null);
+    // Give focus back somewhere sensible: the Help menu, where the tour can be resumed.
+    window.setTimeout(() => document.querySelector<HTMLElement>('[data-tour="help"]')?.focus(), 0);
   }, [run.id, run.index, save, setRun]);
 
   // Get to the step's page, then find its element.
@@ -327,10 +329,25 @@ function TourOverlay({ run, setRun, save }: { run: Running; setRun: (r: Running 
     return () => document.removeEventListener("click", onClick, true);
   }, [target, step.clickToAdvance, run.index, go]);
 
-  // Keyboard: arrows move, Escape pauses.
+  // Keyboard: arrows move, Escape pauses, and Tab stays inside the card (plus the spotlighted control
+  // when the step asks for a click), so nobody tabs into the page hidden under the veil.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        const card = cardRef.current;
+        if (!card) return;
+        const inCard = Array.from(card.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'));
+        const extra = step.clickToAdvance && target ? Array.from(target.matches("a,button") ? [target] : target.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")) : [];
+        const stops = [...extra, ...inCard];
+        if (!stops.length) return;
+        const i = stops.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+        return;
+      }
       if (e.key === "Escape") {
+        // Another dialog (Ask Margin) handles its own Escape first.
+        if (e.defaultPrevented || document.querySelector(".dialog[role='dialog']")) return;
         e.preventDefault();
         stop();
       } else if (e.key === "ArrowRight" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) {
@@ -341,7 +358,7 @@ function TourOverlay({ run, setRun, save }: { run: Running; setRun: (r: Running 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [run.index, go, stop]);
+  }, [run.index, go, stop, step.clickToAdvance, target]);
 
   useEffect(() => {
     wasShown.current = showHole;
@@ -411,7 +428,7 @@ function TourOverlay({ run, setRun, save }: { run: Running; setRun: (r: Running 
       >
         <div className="tour-head">
           <div className="tour-part">
-            <span className="tour-part-label">{run.id === "tour" ? `Part ${partIndex + 1} of ${tutorial.parts.length}, ${part.label}` : `${tutorial.title} guide`}</span>
+            <span className="tour-part-label">{welcome ? "Welcome" : run.id === "tour" ? `Part ${partIndex + 1} of ${tutorial.parts.length}, ${part.label}` : `${tutorial.title} guide`}</span>
             <Segments run={run} />
           </div>
           <button type="button" className="tour-x" onClick={stop} aria-label="Close the tutorial. You can continue it from Help.">
@@ -476,7 +493,7 @@ function Segments({ run }: { run: Running }) {
   const t = TUTORIALS[run.id];
   const segs =
     run.id === "tour"
-      ? t.parts.map((p) => Math.min(1, Math.max(0, (run.index - p.start + 1) / p.length)))
+      ? t.parts.map((p) => (run.index === 0 ? 0 : Math.min(1, Math.max(0, (run.index - p.start + 1) / p.length))))
       : t.steps.map((_, i) => (i <= run.index ? 1 : 0));
   return (
     <span className="tour-segs" aria-hidden="true">

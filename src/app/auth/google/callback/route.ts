@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   if (url.searchParams.get("state") !== flow.state) return fail("oauth_state");
 
   try {
-    await rateLimit(`oauth-callback:${clientIp(req.headers)}`, 30, 600);
+    await rateLimit(`oauth-callback:${clientIp(req.headers)}`, 120, 600);
   } catch (err) {
     if (err instanceof RateLimitError) return fail("rate_limited");
     throw err;
@@ -68,7 +68,7 @@ export async function GET(req: Request) {
     );
     if (memberships.length === 1) membership = { userId: memberships[0].user_id, orgId: memberships[0].org_id };
     await createSession(account.accountId, membership);
-    if (memberships.length === 0) return to("/onboarding");
+    if (memberships.length === 0) return to("/select-organization");
     if (memberships.length > 1) return to(`/select-organization?returnTo=${encodeURIComponent(flow.returnTo)}`);
   } else {
     await createSession(account.accountId, membership);

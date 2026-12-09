@@ -73,7 +73,17 @@ export async function runCommand(ctx: Ctx, command: string): Promise<RunResult> 
     }
     case "compare_proposals": {
       const events = (await listEvents(ctx)).filter((e) => e.responses > 0);
-      const target = intent.category ? events.find((e) => e.title.toLowerCase().includes(intent.category!.toLowerCase().split(" ")[0])) ?? events[0] : events[0];
+      const ref = text.match(/\b(SE|PR)-\d+\b/i)?.[0].toUpperCase();
+      if (ref && !events.some((e) => e.reference.toUpperCase() === ref || e.request_reference.toUpperCase() === ref)) {
+        summary = `There's no sourcing event with proposals for ${ref}.`;
+        steps.push({ agent: "proposal", title: `Looked for ${ref}`, output: "No matching event with proposals", status: "needs_input" });
+        break;
+      }
+      const target = ref
+        ? events.find((e) => e.reference.toUpperCase() === ref || e.request_reference.toUpperCase() === ref)
+        : intent.category
+          ? events.find((e) => e.title.toLowerCase().includes(intent.category!.toLowerCase().split(" ")[0])) ?? events[0]
+          : events[0];
       if (!target) {
         summary = "There are no sourcing events with proposals to compare yet.";
         steps.push({ agent: "proposal", title: "Looked for proposals", output: "None found", status: "needs_input" });

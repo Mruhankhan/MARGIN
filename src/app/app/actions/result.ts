@@ -35,6 +35,10 @@ export async function run(fn: (ctx: Ctx) => Out | Promise<Out>, revalidate: stri
     if (err instanceof ForbiddenError || err instanceof ValidationError || err instanceof NotFoundError || err instanceof InvalidTransitionError || err instanceof RateLimitError || err instanceof InvitationError) {
       return { ok: false, error: err.message };
     }
+    if ((err as { code?: string })?.code === "23505") {
+      // Two submissions raced into a unique constraint: the first one won, so this one is a duplicate.
+      return { ok: false, error: "That already exists. Refresh the page to see it." };
+    }
     log.error("server action failed", err, { orgId: ctx.orgId, userId: ctx.userId });
     return { ok: false, error: "Something went wrong on the server. Try again; if it keeps happening, contact your administrator." };
   }

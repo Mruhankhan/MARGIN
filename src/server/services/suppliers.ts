@@ -3,7 +3,7 @@ import { db, json } from "@/server/db/client";
 import { newId } from "@/shared/ids";
 import { scoreSupplier, type Fact, type SupplierScore } from "@/server/domain/scoring";
 import { paymentFingerprint } from "@/server/domain/security";
-import { assertCan, type Ctx, NotFoundError, ValidationError } from "./context";
+import { assertCan, type Ctx, NotFoundError, ValidationError, can, ForbiddenError } from "./context";
 import { recordAudit } from "./audit";
 import { notifyPermission } from "./notifications";
 import { getPolicy } from "./policies";
@@ -148,7 +148,21 @@ export async function getSupplier(ctx: Ctx, id: string) {
 export const SupplierInput = z.object({
   name: z.string().trim().min(2, "Enter the company name").max(120),
   description: z.string().trim().max(1000).default(""),
-  website: z.string().trim().max(200).optional().transform((v) => (v ? (v.startsWith("http") ? v : `https://${v}`) : null)),
+  website: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((v) => (v ? (/^https?:\/\//i.test(v) ? v : `https://${v}`) : null))
+    .refine((v) => {
+      if (v == null) return true;
+      try {
+        const u = new URL(v);
+        return (u.protocol === "https:" || u.protocol === "http:") && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname);
+      } catch {
+        return false;
+      }
+    }, "Enter a website like example.com"),
   city: z.string().trim().max(80).optional(),
   country: z.string().trim().max(80).optional(),
   region: z.enum(["North America", "Europe", "Asia Pacific", "Latin America", "Middle East & Africa"]).optional(),
@@ -165,6 +179,7 @@ export async function createSupplier(ctx: Ctx, input: unknown, origin: { source:
   const parsed = SupplierInput.safeParse(input);
   if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
   const s = parsed.data;
+  if (VETTED.includes(s.status) && !can(ctx, "commitments.approve")) throw new ForbiddenError("New suppliers start as prospects. Someone with approval authority approves them.");
   const dup = await db().get<{ id: string; archived_at: string | null }>("SELECT id, archived_at FROM suppliers WHERE org_id = ? AND lower(name) = lower(?) ORDER BY archived_at NULLS FIRST LIMIT 1", [ctx.orgId, s.name]);
   if (dup && !dup.archived_at) throw new ValidationError(`A supplier named "${s.name}" already exists.`);
   const id = newId("sup");
@@ -184,9 +199,13 @@ export async function createSupplier(ctx: Ctx, input: unknown, origin: { source:
   return id;
 }
 
+/** Approved and preferred suppliers pass the "approved suppliers only" policy, so only someone with approval authority can grant it. */
+const VETTED = ["approved", "preferred"];
+
 export async function setSupplierStatus(ctx: Ctx, id: string, status: string) {
   assertCan(ctx, "suppliers.manage");
   if (!["prospect", "qualified", "approved", "preferred", "suspended"].includes(status)) throw new ValidationError("Unknown status");
+  if (VETTED.includes(status) && !can(ctx, "commitments.approve")) throw new ForbiddenError("Approving a supplier needs approval authority. Ask a procurement manager, finance approver or administrator.");
   const r = await db().run("UPDATE suppliers SET status = ? WHERE org_id = ? AND id = ?", [status, ctx.orgId, id]);
   if (!r.changes) throw new NotFoundError("Supplier");
   await addEvent(ctx.orgId, id, "status", `Status changed to ${status}`, "", ctx.name);
@@ -214,7 +233,7 @@ export async function addSupplierNote(ctx: Ctx, supplierId: string, note: string
   const text = note.trim();
   if (text.length < 2) throw new ValidationError("Write a note first.");
   if (!(await db().get("SELECT 1 FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, supplierId]))) throw new NotFoundError("Supplier");
-  await addEvent(ctx.orgId, supplierId, "note", text.slice(0, 80), text.slice(0, 2000), ctx.name);
+  await addEvent(ctx.orgId, supplierId, "note", "Note", text.slice(0, 2000), ctx.name);
 }
 
 /**
@@ -230,7 +249,7 @@ export async function updatePaymentDetails(ctx: Ctx, supplierId: string, details
   const s = await db().get<{ payment_details_fingerprint: string | null; name: string }>("SELECT payment_details_fingerprint, name FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, supplierId]);
   if (!s) throw new NotFoundError("Supplier");
   const fp = paymentFingerprint(details);
-  if (fp === s.payment_details_fingerprint) return { changed: false };
+  if (fp === s.payment_details_fingerprint) return { changed: false, unchanged: true };
   const changed = s.payment_details_fingerprint != null;
   const now = new Date().toISOString();
   // Only a fingerprint is stored; full bank details belong in the ERP / payment system.
@@ -240,7 +259,7 @@ export async function updatePaymentDetails(ctx: Ctx, supplierId: string, details
     await addEvent(ctx.orgId, supplierId, "risk", "Payment details changed — payment hold applied", `Changed by ${ctx.name}. Verify by phone using a number already on file.`, "Compliance & Policy Agent");
     await notifyPermission(ctx.orgId, "suppliers.payment_details", { severity: "critical", title: `${s.name}: payment details changed`, body: "Payments and commitments are on hold until a second person verifies the change.", link: `/app/suppliers/${supplierId}` }, { exclude: ctx.userId });
   }
-  return { changed };
+  return { changed, unchanged: false };
 }
 
 export async function verifyPaymentDetails(ctx: Ctx, supplierId: string) {
@@ -255,6 +274,7 @@ export async function verifyPaymentDetails(ctx: Ctx, supplierId: string) {
 
 export async function verifyCertification(ctx: Ctx, certId: string) {
   assertCan(ctx, "suppliers.manage");
+  if (!can(ctx, "commitments.approve")) throw new ForbiddenError("Verifying a certificate needs approval authority. Ask a procurement manager, finance approver or administrator.");
   const c = await db().get<{ supplier_id: string; name: string }>("SELECT supplier_id, name FROM supplier_certifications WHERE org_id = ? AND id = ?", [ctx.orgId, certId]);
   if (!c) throw new NotFoundError("Certification");
   await db().run("UPDATE supplier_certifications SET provenance = 'verified', source = ? WHERE org_id = ? AND id = ?", [`Certificate checked by ${ctx.name}`, ctx.orgId, certId]);

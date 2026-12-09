@@ -407,6 +407,10 @@
     flex-basis: 100%;
     margin-bottom: 2px;
   }
+  /* The sheet has little room on a phone: keep the explanation, drop the illustration. */
+  .tour-ex {
+    display: none;
+  }
   .tour-skip {
     margin-right: auto;
   }

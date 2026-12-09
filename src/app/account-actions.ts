@@ -16,7 +16,7 @@ export async function createOrganizationAction(_: ActionResult | null, fd: FormD
   const session = await requireSession();
   let orgId: string;
   try {
-    await rateLimit(`create-org:${session.account.id}`, 5, 3600);
+    await rateLimit(`create-org:${session.account.id}`, 30, 3600);
     const out = await createOrganization(session.account.id, {
       name: fd.get("name"),
       industry: fd.get("industry"),

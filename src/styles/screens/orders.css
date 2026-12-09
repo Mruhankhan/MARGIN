@@ -97,7 +97,7 @@
   padding: 8px 0 0;
   color: var(--ink-2);
 }
-.po-doc-total td {
+.po-doc .po-doc-lines .po-doc-total td {
   font-weight: 600;
   font-size: 16px;
   color: var(--ink);
@@ -140,27 +140,56 @@
 
 /* ---------- Printing: only the order document, in black on white ---------- */
 @media print {
-  body * {
-    visibility: hidden;
+  /* Only the document prints, on one page: everything else leaves the layout entirely. */
+  .side,
+  .topbar,
+  .page-head,
+  .metrics,
+  .notice,
+  .skip-link,
+  .tour,
+  .grid-main-aside > .stack:last-child,
+  .grid-main-aside > .stack > .panel:not(:has(.po-doc)),
+  .panel:has(.po-doc) > .panel-head {
+    display: none !important;
   }
-  .po-doc,
-  .po-doc * {
-    visibility: visible;
+  .shell,
+  .main,
+  .content,
+  .grid-main-aside,
+  .panel:has(.po-doc),
+  .panel:has(.po-doc) > .panel-body {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: var(--print-paper) !important;
   }
   .po-doc {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: 100%;
     border: 0;
     padding: 0;
     background: var(--print-paper);
+    color: var(--print-ink);
+  }
+  .po-doc-head {
+    border-bottom-color: var(--print-ink);
+  }
+  .po-doc-strong,
+  .po-doc-org,
+  .po-doc-number,
+  .po-doc-lines td,
+  .po-doc-lines tfoot td,
+  .po-doc .po-doc-total td,
+  .po-doc-terms dd {
     color: var(--print-ink);
   }
   .po-doc-muted,
   .po-doc-label,
   .po-doc-kind,
   .po-doc-lines th,
-  .po-doc-terms dt {
+  .po-doc-terms dt,
+  .po-doc-foot {
     color: var(--print-muted);
   }
 }

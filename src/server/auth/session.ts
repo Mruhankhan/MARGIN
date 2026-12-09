@@ -78,16 +78,28 @@ export async function getCtx(): Promise<Ctx | null> {
 }
 
 /** Use in server components and actions inside /app. */
+/** Where to send someone without a valid session: back to sign-in, keeping the page they asked for. */
+async function toLogin(): Promise<never> {
+  const h = await headers();
+  const jar = await cookies();
+  const path = h.get("x-path");
+  const params = new URLSearchParams();
+  if (jar.get(SESSION_COOKIE)) params.set("error", "session_expired");
+  if (path && path.startsWith("/app")) params.set("next", path);
+  const q = params.toString();
+  redirect(q ? `/login?${q}` : "/login");
+}
+
 export async function requireCtx(): Promise<Ctx> {
   const s = await getSession();
-  if (!s) redirect("/login?error=session_expired");
+  if (!s) return toLogin();
   if (!s.ctx) redirect("/select-organization");
   return s.ctx;
 }
 
 export async function requireSession(): Promise<Session> {
   const s = await getSession();
-  if (!s) redirect("/login?error=session_expired");
+  if (!s) return toLogin();
   return s;
 }
 
@@ -95,7 +107,8 @@ export async function signOut(): Promise<void> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await db().run("DELETE FROM sessions WHERE id = ?", [sha256(token)]);
-  jar.delete(SESSION_COOKIE);
+  // Overwrite with the same attributes it was set with: a __Host- cookie can only be replaced by a Secure one.
+  jar.set(SESSION_COOKIE, "", { ...cookieOptions(new Date(0)), maxAge: 0 });
 }
 
 /** Points the current session at another of the account's active memberships. */

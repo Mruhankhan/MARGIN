@@ -20,14 +20,14 @@ This is the launch and operations runbook. Step-by-step provider setup (Google C
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string (use the provider's pooled URL on serverless) | From Neon, Supabase, RDS or similar; require TLS (`sslmode=require`) |
 | `APP_URL` | Public base URL for OAuth redirects, links in emails, sitemap and social previews | Your domain, no trailing slash |
-| `AUTH_SECRET` | Signs session and sign-in cookies | `openssl rand -base64 32` |
+| `AUTH_SECRET` | Seals the short-lived sign-in flow cookie (PKCE verifier, state, nonce). Sessions are random tokens stored hashed, not signed with it. | `openssl rand -base64 32` |
 | `TOKEN_ENCRYPTION_KEY` | Encrypts stored mailbox tokens (AES-256-GCM) | `openssl rand -base64 32`, different from `AUTH_SECRET` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in | Google Cloud Console |
 | `CRON_SECRET` | Protects the scheduled reply check | `openssl rand -hex 32` |
 
 Optional: `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID`, `OPENCORPORATES_API_TOKEN`, `ANTHROPIC_API_KEY`, `MARGIN_MODEL`, `MARGIN_LLM`, `DATABASE_POOL_MAX`, `DATABASE_STATEMENT_TIMEOUT_MS`.
 
-Rotating `AUTH_SECRET` signs everyone out. Rotating `TOKEN_ENCRYPTION_KEY` makes stored mailbox tokens unreadable, so mailboxes must be reconnected. Keep both in a password manager, and never in the repository.
+Rotating `AUTH_SECRET` only interrupts sign-ins in progress; it does **not** end existing sessions. To sign everyone out (for example after a suspected compromise), delete the sessions: `DELETE FROM sessions;`. Rotating `TOKEN_ENCRYPTION_KEY` makes stored mailbox tokens unreadable, so mailboxes must be reconnected. `/api/health` returns 503 `config_incomplete` if a required setting is missing in production (the log line names it). Keep both in a password manager, and never in the repository.
 
 ## OAuth redirect URIs (production)
 

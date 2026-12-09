@@ -10,3 +10,6 @@ data/uploads/
 next-env.d.ts
 test-results/
 data/pglite/
+
+# Additional builds (NEXT_DIST_DIR), e.g. a verification build beside a running test server
+.next-*/

@@ -257,7 +257,7 @@
   max-width: 1360px;
   width: 100%;
 }
-.menu-toggle {
+.btn.menu-toggle {
   display: none;
 }
 
@@ -274,13 +274,19 @@
     width: 280px;
     z-index: var(--z-modal);
     transform: translateX(-100%);
-    transition: transform var(--dur-short) var(--ease-out);
+    /* Hidden from keyboard and screen readers while closed; visibility flips after the slide-out. */
+    visibility: hidden;
+    transition:
+      transform var(--dur-short) var(--ease-out),
+      visibility 0s linear var(--dur-short);
     box-shadow: var(--shadow-pop);
   }
   .shell[data-nav="open"] .side {
     transform: none;
+    visibility: visible;
+    transition: transform var(--dur-short) var(--ease-out);
   }
-  .menu-toggle {
+  .btn.menu-toggle {
     display: inline-flex;
   }
   .topbar {
@@ -323,6 +329,7 @@
   margin-bottom: var(--s6);
 }
 .page-title {
+  overflow-wrap: anywhere;
   font-family: var(--font-head);
   font-size: 30px;
   font-weight: 600;
@@ -1124,14 +1131,14 @@ a.metric:hover {
   color: var(--ink-2);
 }
 .empty::before {
+  /* A short periwinkle rule rather than an empty tile, which read as a missing icon. */
   content: "";
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 28px;
+  height: 3px;
   margin: 0 auto var(--s4);
-  border-radius: 12px;
-  background: var(--forest-tint);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--forest) 18%, transparent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--forest) 45%, transparent);
 }
 .empty-title {
   font-family: var(--font-head);
@@ -1780,4 +1787,81 @@ a.chip:hover,
   to {
     background-position: -200% 0;
   }
+}
+
+/* ---------- Keyboard focus (wins over every resting box-shadow) ---------- */
+.btn:focus-visible,
+.side-link:focus-visible,
+.seg button:focus-visible,
+.table th button:focus-visible,
+.help-item:focus-visible,
+.user-option:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+/* Inside containers that clip their overflow, draw the ring inside the element. */
+.metric:focus-visible,
+.tab:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+/* ---------- Narrow screens: columns can shrink, wide tables scroll inside their panel ---------- */
+@media (max-width: 1100px) {
+  .grid-main-aside,
+  .grid-main-aside > * {
+    min-width: 0;
+  }
+  .grid-main-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .panel-body-flush:has(> .table),
+  .panel-body:has(> .table) {
+    overflow-x: auto;
+  }
+  /* Touch targets: sortable headers get a 24px minimum hit area. */
+  .table th button {
+    min-height: 24px;
+  }
+}
+
+/* ---------- Phones: search collapses to an icon; touch fields are 16px so iOS doesn't zoom ---------- */
+.topbar-search-link {
+  display: none;
+}
+@media (max-width: 640px) {
+  .topbar-search {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+  .topbar-search > svg,
+  .topbar-search > input {
+    display: none;
+  }
+  .topbar-search .topbar-search-link {
+    display: inline-flex;
+  }
+}
+@media (pointer: coarse) {
+  .input,
+  .select,
+  .textarea,
+  .input-sm,
+  .select-sm,
+  .topbar-search input,
+  .command-input input {
+    font-size: 16px;
+  }
+}
+/* Panels and long values never push the page wider than the screen. */
+.stack,
+.panel {
+  min-width: 0;
+}
+.panel-body-flush:has(> .table),
+.panel-body:has(> .table) {
+  overflow-x: auto;
 }

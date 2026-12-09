@@ -4,7 +4,7 @@ import { getInbound, setInboundStatus } from "@/server/services/mail";
 import { ValidationError } from "@/server/services/context";
 
 import { run, str, opt, list, bool, type ActionResult } from "./result";
-import { createNegotiation, changeMode, startNegotiation, prepareCounter, recordSupplierResponse, requestAcceptance, resolveEscalation, cancelNegotiation, addInternalNote, retrySend } from "@/server/services/negotiations";
+import { createNegotiation, changeMode, startNegotiation, prepareCounter, recordSupplierResponse, requestAcceptance, resolveEscalation, cancelNegotiation, addInternalNote, retrySend, markSentManually } from "@/server/services/negotiations";
 import type { NegotiationMode } from "@/server/domain/policy";
 
 export async function createNegotiationAction(_: ActionResult | null, fd: FormData) {
@@ -118,6 +118,13 @@ export async function dismissInboundAction(_: ActionResult | null, fd: FormData)
   return run(async (ctx) => {
     await setInboundStatus(ctx, str(fd, "inboundId"), "dismissed");
     return "Email dismissed. It stays in the record but needs no action.";
+  }, ["/app"]);
+}
+
+export async function markSentManuallyAction(_: ActionResult | null, fd: FormData) {
+  return run(async (ctx) => {
+    await markSentManually(ctx, str(fd, "id"), str(fd, "messageId"));
+    return "Recorded as sent by you. Record the supplier's reply when it arrives.";
   }, ["/app"]);
 }
 

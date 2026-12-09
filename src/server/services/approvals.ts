@@ -120,7 +120,8 @@ export async function decideApproval(ctx: Ctx, id: string, decision: "approve" |
           title: `Accept ${n.supplier_name} at $${(n.supplier_price ?? 0).toFixed(2)}/unit (with exception)`,
           summary: `Policy exception granted by ${ctx.name}: ${note || "no note"}. Commitment still requires approval.`,
           amount: n.supplier_price != null ? round2(n.supplier_price * annualUnits({ quantity: n.quantity, quantityPeriod: n.quantity_period })) : null,
-          requiredPermission: "commitments.approve", requestedBy: ctx.userId, requesterUserId: ctx.userId, payload: { price: n.supplier_price, exception: true },
+          // The negotiator stays the requester, so neither they nor the person who granted the exception can approve the commitment.
+          requiredPermission: "commitments.approve", requestedBy: a.requester_user_id ?? a.requested_by, requesterUserId: a.requester_user_id, payload: { price: n.supplier_price, exception: true, requestedByUser: ctx.userId },
         });
         effects.push("Exception granted; acceptance sent for commitment approval");
       } else {
@@ -158,6 +159,21 @@ export async function decideApproval(ctx: Ctx, id: string, decision: "approve" |
         supplierId: string; quantity: number; unitPrice: number; item: string; department?: string; category?: string; promisedDate?: string | null; confirmDuplicate?: boolean;
         shipping?: number; unit?: string; eventId?: string | null; quotationId?: string | null; deliveryLocation?: string | null; paymentTerms?: string | null;
       };
+      // Re-check everything that could have changed since the order was requested: the supplier's standing,
+      // the request, and whether this award already has an order. One order per award, even under concurrency.
+      const sup = await db().get<{ name: string; archived_at: string | null; status: string; payment_hold: number }>("SELECT name, archived_at, status, payment_hold FROM suppliers WHERE org_id = ? AND id = ? FOR UPDATE", [ctx.orgId, p.supplierId]);
+      if (!sup) throw new NotFoundError("Supplier");
+      if (sup.archived_at || sup.status === "suspended") throw new ValidationError(`${sup.name} is ${sup.archived_at ? "archived" : "suspended"}, so this order can't be issued. Reject it.`);
+      if (sup.payment_hold) throw new ValidationError(`${sup.name}'s payment details changed and haven't been verified. Verify them before approving this order, or reject it.`);
+      if (a.entity_type === "purchase_request") {
+        const req = await db().get<{ status: string }>("SELECT status FROM purchase_requests WHERE org_id = ? AND id = ? FOR UPDATE", [ctx.orgId, a.entity_id]);
+        if (req && ["cancelled", "closed", "rejected"].includes(req.status)) throw new ValidationError(`The purchase request is ${req.status}, so this order can't be issued. Reject it.`);
+      }
+      if (p.eventId) {
+        await db().get("SELECT 1 FROM sourcing_events WHERE org_id = ? AND id = ? FOR UPDATE", [ctx.orgId, p.eventId]);
+        const live = await db().get<{ po_number: string }>("SELECT po_number FROM purchase_orders WHERE org_id = ? AND event_id = ? AND status <> 'cancelled'", [ctx.orgId, p.eventId]);
+        if (live) throw new ValidationError(`${live.po_number} was already issued for this award. Reject this duplicate.`);
+      }
       const recent = await db().all<{ id: string; po_number: string; item: string; quantity: number; ordered_on: string; category: string }>(
         "SELECT id, po_number, item, quantity, ordered_on, category FROM purchase_orders WHERE org_id = ? AND status <> 'cancelled' AND supplier_id = ? AND ordered_on >= ?::date",
         [ctx.orgId, p.supplierId, dateOffset(-14)],
@@ -181,7 +197,13 @@ export async function decideApproval(ctx: Ctx, id: string, decision: "approve" |
 
     if (a.kind === "award" && decision === "approve") {
       const p = payload as { supplierId: string; eventId: string };
-      await db().run("UPDATE sourcing_events SET status = 'awarded', awarded_supplier_id = ? WHERE org_id = ? AND id = ?", [p.supplierId, ctx.orgId, a.entity_id]);
+      const sup = await db().get<{ name: string; archived_at: string | null; status: string }>("SELECT name, archived_at, status FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, p.supplierId]);
+      if (!sup) throw new NotFoundError("Supplier");
+      if (sup.archived_at || sup.status === "suspended") throw new ValidationError(`${sup.name} is ${sup.archived_at ? "archived" : "suspended"}, so it can't be awarded. Reject this award.`);
+      // Only an open event can be awarded, and only once: a second award approval can never re-award it.
+      const won = await db().run("UPDATE sourcing_events SET status = 'awarded', awarded_supplier_id = ? WHERE org_id = ? AND id = ? AND status NOT IN ('awarded','cancelled')", [p.supplierId, ctx.orgId, a.entity_id]);
+      if (!won.changes) throw new ValidationError("This sourcing event is already awarded or cancelled. Reject this award.");
+      await db().run("UPDATE approvals SET status = 'superseded', decided_by = ?, decided_at = ?, decision_note = ? WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending' AND id <> ?", [ctx.userId, now, "Another award for this event was approved", ctx.orgId, a.entity_id, id]);
       await db().run("UPDATE purchase_requests SET status = 'awarded' WHERE org_id = ? AND id = (SELECT request_id FROM sourcing_events WHERE org_id = ? AND id = ?)", [ctx.orgId, ctx.orgId, a.entity_id]);
       await addEvent(ctx.orgId, p.supplierId, "decision", "Awarded sourcing event", `Approved by ${ctx.name}.`, ctx.name, { type: "sourcing_event", id: a.entity_id });
       effects.push("Event awarded");

@@ -13,7 +13,10 @@ import { ValidationError } from "@/server/services/context";
 
 export async function decideApprovalAction(_: ActionResult | null, fd: FormData) {
   return run(async (ctx) => {
-    const decision = str(fd, "decision") === "reject" ? "reject" : "approve";
+    // Never infer a decision: a missing or unknown value is refused rather than treated as approval.
+    const raw = str(fd, "decision");
+    if (raw !== "approve" && raw !== "reject") throw new ValidationError("Choose Approve or Reject.");
+    const decision: "approve" | "reject" = raw;
     const id = str(fd, "id");
     await decideApproval(ctx, id, decision, str(fd, "note"));
     // The decided item leaves the list, so the outcome is shown on the page it redirects to.

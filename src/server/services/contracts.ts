@@ -93,11 +93,44 @@ export async function getContract(ctx: Ctx, id: string) {
   };
 }
 
+/**
+ * A DOCX is a zip. Before decompressing, read its central directory and refuse archives whose contents
+ * would expand far beyond any real contract (a "zip bomb" would otherwise exhaust the server's memory).
+ */
+export const MAX_DOCX_EXPANDED_BYTES = 25 * 1024 * 1024;
+export function assertSafeZip(bytes: Uint8Array) {
+  const b = Buffer.from(bytes);
+  // End of central directory: signature 0x06054b50 within the last 64 KB + 22 bytes.
+  let eocd = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65_557); i--) {
+    if (b.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new ValidationError("This Word file looks damaged. Save it again and re-upload it.");
+  const entries = b.readUInt16LE(eocd + 10);
+  let offset = b.readUInt32LE(eocd + 16);
+  if (entries > 2000) throw new ValidationError("This Word file has too many parts to be a contract.");
+  let total = 0;
+  for (let n = 0; n < entries; n++) {
+    if (offset + 46 > b.length || b.readUInt32LE(offset) !== 0x02014b50) throw new ValidationError("This Word file looks damaged. Save it again and re-upload it.");
+    const compressed = b.readUInt32LE(offset + 20);
+    const size = b.readUInt32LE(offset + 24);
+    total += size;
+    if (size === 0xffffffff || total > MAX_DOCX_EXPANDED_BYTES || (compressed > 0 && size / compressed > 200 && size > 1024 * 1024)) {
+      throw new ValidationError("This Word file expands to far more text than a contract would. Upload it as a PDF or plain text instead.");
+    }
+    offset += 46 + b.readUInt16LE(offset + 28) + b.readUInt16LE(offset + 30) + b.readUInt16LE(offset + 32);
+  }
+}
+
 /** Extracts plain text from an uploaded contract. PDF and DOCX are parsed server-side. */
 /** Extracts text by the file's detected type (never by its name). */
 export async function extractText(kind: DocumentKind, bytes: Uint8Array): Promise<string> {
   if (kind === "txt") return new TextDecoder().decode(bytes);
   if (kind === "docx") {
+    assertSafeZip(bytes);
     const mammoth = await import("mammoth");
     const out = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
     return out.value;
@@ -126,6 +159,8 @@ export async function uploadContract(ctx: Ctx, input: { title: string; supplierI
   const seq = await nextSequence(ctx.orgId, "C", 201);
   const start = input.startDate || analysis.fields.startDate;
   let end = input.endDate;
+  if (start && end && end <= start) throw new ValidationError("The end date must be after the start date.");
+  if (input.value != null && !(Number.isFinite(input.value) && input.value >= 0)) throw new ValidationError("The contract value can't be negative.");
   if (!end && start && analysis.fields.termMonths) {
     const d = new Date(start);
     d.setUTCMonth(d.getUTCMonth() + analysis.fields.termMonths);
@@ -162,6 +197,7 @@ export async function uploadContract(ctx: Ctx, input: { title: string; supplierI
 
 export async function reviewClause(ctx: Ctx, clauseId: string, status: "accepted" | "flagged" | "resolved" | "pending") {
   assertCan(ctx, "contracts.manage");
+  if (!["accepted", "flagged", "resolved", "pending"].includes(status)) throw new ValidationError("Choose how to mark this clause.");
   const cl = await db().get<{ contract_id: string; policy_violation: string | null }>("SELECT contract_id, policy_violation FROM contract_clauses WHERE org_id = ? AND id = ?", [ctx.orgId, clauseId]);
   if (!cl) throw new NotFoundError("Clause");
   if (status === "accepted" && cl.policy_violation) {
@@ -185,8 +221,13 @@ export async function requestExecution(ctx: Ctx, contractId: string) {
   if (pending.length) throw new ValidationError(`Review ${pending.length} flagged clause(s) before requesting execution.`);
   const policy = await getPolicy(ctx.orgId);
   const months = contract.start_date && contract.end_date ? Math.round((new Date(contract.end_date).getTime() - new Date(contract.start_date).getTime()) / (30.44 * 86_400_000)) : null;
-  const decision = authorize({ action: "execute_contract", actor: { type: "agent", id: "contract" }, policy, terms: { unitPrice: null, contractMonths: months, paymentTerms: contract.payment_terms, autoRenewal: Boolean(contract.auto_renewal) } });
-  if (decision.violations.some((v) => v.severity === "escalate")) throw new ValidationError(decision.violations.map((v) => v.message).join(" "));
+  // Automatic renewal counts only if a renewal clause still stands: one the supplier agreed to revise (resolved) no longer applies.
+  const renewalClauses = clauses.filter((c) => /renew/i.test(`${c.clause_type} ${c.concern ?? ""}`));
+  const autoRenewal = Boolean(contract.auto_renewal) && (renewalClauses.length === 0 || renewalClauses.some((c) => c.review_status !== "resolved"));
+  const decision = authorize({ action: "execute_contract", actor: { type: "agent", id: "contract" }, policy, terms: { unitPrice: null, contractMonths: months, paymentTerms: contract.payment_terms, autoRenewal } });
+  // Only the policy terms that block execution are reported; the person still needs contracts.execute to approve.
+  const blocking = decision.violations.filter((v) => v.severity === "escalate");
+  if (blocking.length) throw new ValidationError(blocking.map((v) => v.message).join(" "));
   await createApproval({
     orgId: ctx.orgId,
     kind: "contract_execution",

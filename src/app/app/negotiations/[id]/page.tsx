@@ -1,4 +1,5 @@
 import "@/styles/screens/sourcing.css";
+import { recordTitle } from "@/server/services/titles";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getNegotiation } from "@/server/services/negotiations";
@@ -22,6 +23,7 @@ import {
   startNegotiationAction,
   dismissInboundAction,
   retrySendAction,
+  markSentManuallyAction,
 } from "../../actions/negotiations";
 
 const MODES = {
@@ -29,6 +31,10 @@ const MODES = {
   assisted: { label: "Assisted", text: "Margin sends each counteroffer after a person approves the draft." },
   delegated: { label: "Delegated", text: "Margin may send counteroffers inside the corridor without per-message approval. Accepting still needs a person." },
 } as const;
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: await recordTitle("negotiation", (await params).id, "Negotiation") };
+}
 
 export default async function NegotiationPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
@@ -387,9 +393,10 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                       ))}
                     </div>
                     <div className="msg-body">{msg.body}</div>
+                    {msg.direction === "outbound" && msg.delivery_status === "sent_manually" ? <div className="xs muted mt-2">Sent outside Margin{msg.sent_at ? ` on ${fmtDateTime(msg.sent_at)}` : ""}, recorded by a person.</div> : null}
                     {msg.direction === "outbound" && msg.delivery_status === "sent" ? (
                       <div className="xs muted mt-2">
-                        Emailed to {msg.to_address}
+                        {msg.to_address ? `Emailed to ${msg.to_address}` : "Emailed"}
                         {msg.from_address ? ` from ${msg.from_address}` : ""}
                         {msg.sent_at ? ` on ${fmtDateTime(msg.sent_at)}` : ""}.
                       </div>
@@ -403,6 +410,13 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                               <input type="hidden" name="id" value={n.id} />
                               <input type="hidden" name="messageId" value={msg.id} />
                               <Submit size="sm" variant="default" pendingText="Sending…">Try again</Submit>
+                            </ActionForm>
+                          ) : null}
+                          {msg.status === "send_failed" && can(ctx, "communications.send") ? (
+                            <ActionForm action={markSentManuallyAction} inline confirm="Only confirm if you sent this exact message to the supplier yourself.">
+                              <input type="hidden" name="id" value={n.id} />
+                              <input type="hidden" name="messageId" value={msg.id} />
+                              <Submit size="sm" variant="ghost">I sent it myself</Submit>
                             </ActionForm>
                           ) : null}
                         </span>

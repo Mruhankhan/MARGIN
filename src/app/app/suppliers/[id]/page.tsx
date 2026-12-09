@@ -1,4 +1,6 @@
 import "@/styles/screens/suppliers.css";
+import { recordTitle } from "@/server/services/titles";
+import { FileInput } from "@/components/client/file-input";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getSupplier } from "@/server/services/suppliers";
@@ -6,7 +8,7 @@ import { listDocuments } from "@/server/services/documents";
 import { listInbound } from "@/server/services/mail";
 import { can } from "@/server/services/context";
 import { usd, pct, num } from "@/shared/money";
-import { fmtDate, relative } from "@/shared/dates";
+import { fmtDate, relative, latestToday } from "@/shared/dates";
 import { PageHeader, Panel, StatusBadge, RiskBadge, Provenance, Dl, Empty, Tabs, Notice, Badge, Meter, Metrics, Metric, statusLabel } from "@/components/ui";
 import { ActionForm, Submit, Reveal } from "@/components/client/action-form";
 import { Sparkline } from "@/components/client/charts";
@@ -31,6 +33,10 @@ import { dismissInboundAction } from "../../actions/negotiations";
 import { recordDeliveryAction, requestPurchaseOrderAction } from "../../actions/procurement";
 import { fmtDateTime } from "@/shared/dates";
 import { DateInput } from "@/components/client/date-input";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: await recordTitle("supplier", (await params).id, "Supplier") };
+}
 
 export default async function SupplierPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const ctx = await requireCtx();
@@ -361,7 +367,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                                     <input type="hidden" name="poId" value={o.id} />
                                     <label className="field">
                                       <span className="field-label">Received on</span>
-                                      <DateInput className="input" name="deliveredDate" required max={new Date().toISOString().slice(0, 10)} />
+                                      <DateInput className="input" name="deliveredDate" required max={latestToday()} />
                                     </label>
                                     <label className="field">
                                       <span className="field-label">Quantity received</span>
@@ -614,7 +620,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                   <input type="hidden" name="supplierId" value={s.id} />
                   <label className="field">
                     <span className="field-label">Upload a PDF, DOCX or TXT file (up to 4 MB)</span>
-                    <input className="input" type="file" name="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required />
+                    <FileInput className="input" name="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" required />
                   </label>
                   <div className="mt-2">
                     <Submit size="sm" variant="default" pendingText="Uploading…">Upload</Submit>

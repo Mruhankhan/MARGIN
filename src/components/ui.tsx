@@ -143,7 +143,7 @@ const STATUS_TONES: Record<string, Tone> = {
   configured: "good", not_configured: "neutral", not_built: "neutral",
   // invitations & messages
   selected: "neutral", sent: "good", responded: "brand", declined: "neutral", pending_approval: "warn", note: "neutral",
-  completed: "good", blocked: "bad", needs_input: "warn", send_failed: "bad", failed: "bad", issued: "info", acknowledged: "brand", delivered: "good", partially_delivered: "warn", closed_short: "neutral", not_sent: "warn", processing: "info",
+  completed: "good", blocked: "bad", needs_input: "warn", send_failed: "bad", failed: "bad", issued: "info", executed: "good", acknowledged: "brand", delivered: "good", partially_delivered: "warn", closed_short: "neutral", not_sent: "warn", processing: "info",
 };
 
 const STATUS_LABELS: Record<string, string> = {

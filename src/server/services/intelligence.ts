@@ -248,7 +248,7 @@ export async function commandCenter(ctx: Ctx) {
 
 export async function search(ctx: Ctx, q: string) {
   const term = likeTerm(q);
-  if (q.trim().length < 2) return { suppliers: [], requests: [], negotiations: [], contracts: [], events: [] };
+  if (q.trim().length < 2) return { suppliers: [], requests: [], negotiations: [], contracts: [], events: [], orders: [] };
   const o = ctx.orgId;
   return {
     suppliers: (await db().all<{ id: string; name: string; status: string; city: string | null }>("SELECT id, name, status, city FROM suppliers WHERE org_id = ? AND (lower(name) LIKE ? ESCAPE '\\' OR lower(description) LIKE ? ESCAPE '\\' OR lower(categories) LIKE ? ESCAPE '\\') LIMIT 10", [o, term, term, term])),
@@ -256,6 +256,7 @@ export async function search(ctx: Ctx, q: string) {
     negotiations: (await db().all<{ id: string; reference: string; objective: string; status: string; supplier_name: string }>("SELECT n.id, n.reference, n.objective, n.status, s.name supplier_name FROM negotiations n JOIN suppliers s ON s.id = n.supplier_id WHERE n.org_id = ? AND (lower(n.objective) LIKE ? ESCAPE '\\' OR lower(n.reference) LIKE ? ESCAPE '\\' OR lower(s.name) LIKE ? ESCAPE '\\') LIMIT 10", [o, term, term, term])),
     contracts: (await db().all<{ id: string; reference: string; title: string; status: string }>("SELECT id, reference, title, status FROM contracts WHERE org_id = ? AND (lower(title) LIKE ? ESCAPE '\\' OR lower(reference) LIKE ? ESCAPE '\\' OR lower(body) LIKE ? ESCAPE '\\') LIMIT 10", [o, term, term, term])),
     events: (await db().all<{ id: string; reference: string; title: string; status: string }>("SELECT id, reference, title, status FROM sourcing_events WHERE org_id = ? AND (lower(title) LIKE ? ESCAPE '\\' OR lower(reference) LIKE ? ESCAPE '\\') LIMIT 10", [o, term, term])),
+    orders: (await db().all<{ id: string; po_number: string; item: string; status: string; supplier_name: string }>("SELECT p.id, p.po_number, p.item, p.status, s.name supplier_name FROM purchase_orders p JOIN suppliers s ON s.id = p.supplier_id WHERE p.org_id = ? AND (lower(p.po_number) LIKE ? ESCAPE '\\' OR lower(p.item) LIKE ? ESCAPE '\\' OR lower(s.name) LIKE ? ESCAPE '\\') LIMIT 10", [o, term, term, term])),
   };
 }
 

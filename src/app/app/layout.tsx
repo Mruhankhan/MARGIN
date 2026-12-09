@@ -1,4 +1,5 @@
 import "@/styles/app.css";
+import { PendingButton } from "@/components/client/pending-button";
 import "@/styles/screens/workspace.css";
 import "@/styles/tour.css";
 import Link from "next/link";
@@ -89,7 +90,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <aside className="side">
+      <aside className="side" id="app-sidebar">
         <Link href="/app" className="side-brand" aria-label="Margin home">
           <Wordmark size={21} />
         </Link>
@@ -156,14 +157,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                             <form action={selectOrganizationAction}>
                               <input type="hidden" name="userId" value={m.user_id} />
                               <input type="hidden" name="returnTo" value="/app" />
-                              <button type="submit" className="btn btn-ghost user-option" disabled={m.user_id === ctx.userId}>
+                              <PendingButton className="btn btn-ghost user-option" disabled={m.user_id === ctx.userId}>
                                 <span className="ws-org-option">
                                   <span className="strong">{m.org_name}</span>
                                   <br />
                                   <span className="xs muted">{roleName(m.role)}</span>
                                 </span>
                                 {m.user_id === ctx.userId ? <span className="xs muted">Current</span> : null}
-                              </button>
+                              </PendingButton>
                             </form>
                           </li>
                         ))}

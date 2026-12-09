@@ -13,6 +13,7 @@ import { recordAudit } from "./audit";
 import { addEvent } from "./suppliers";
 import { getPolicy } from "./policies";
 import { nextReference } from "@/server/db/sql";
+import { isRealDate } from "@/shared/dates";
 import { createApproval, supersedeApprovals } from "./approval-store";
 
 export interface RequestRow {
@@ -68,11 +69,12 @@ export const RequestInput = z.object({
   description: z.string().trim().max(2000).default(""),
   category: z.string().trim().min(2, "Choose a category"),
   department: z.string().trim().min(2, "Choose a department"),
-  quantity: z.coerce.number().positive("Quantity must be greater than zero"),
+  quantity: z.coerce.number({ message: "Enter a quantity" }).refine((v) => Number.isFinite(v) && v >= 0.001, "Quantity must be at least 0.001").refine((v) => v < 1e12, "That quantity is too large"),
   unit: z.string().trim().min(1).max(20),
   recurrence: z.enum(["one_time", "week", "month", "quarter", "year"]),
   specifications: z.string().trim().max(4000).default(""),
-  neededBy: z.string().optional().transform((v) => v || null),
+  neededBy: z.string().optional().transform((v) => v || null).refine((v) => v == null || isRealDate(v), "Enter a real date for when it's needed.")
+    .refine((v) => v == null || (v >= "2020-01-01" && v <= `${new Date().getUTCFullYear() + 10}-12-31`), "Enter a needed-by date within the next ten years."),
   deliveryLocation: z.string().trim().max(200).optional(),
   budgetTotal: z.union([z.literal(""), z.coerce.number().positive()]).optional().transform((v) => (v === "" || v == null ? null : v)),
   estimatedUnitPrice: z.union([z.literal(""), z.coerce.number().positive("The estimated unit price must be greater than zero")]).optional().transform((v) => (v === "" || v == null ? null : v)),
@@ -137,8 +139,9 @@ export async function createRequest(ctx: Ctx, input: unknown): Promise<string> {
   const policy = await getPolicy(ctx.orgId);
   if (value > policy.maxTotalPurchase) throw new ValidationError(`The estimated value ($${value.toLocaleString("en-US")}) is above your organization's largest allowed purchase ($${policy.maxTotalPurchase.toLocaleString("en-US")}). An administrator can change this under Policies.`);
   const id = newId("pr");
-  const reference = await nextReference(ctx.orgId, "PR", 1001);
+  let reference = "";
   await db().tx(async () => {
+    reference = await nextReference(ctx.orgId, "PR", 1001);
     await db().run(
       `INSERT INTO purchase_requests (id, org_id, reference, title, description, category, department, quantity, unit, recurrence, specifications, needed_by, delivery_location, estimated_unit_price, budget_total, required_certifications, max_lead_time_days, status, requester_id, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -310,9 +313,9 @@ export async function createEvent(ctx: Ctx, requestId: string): Promise<string> 
     throw new ValidationError(request.status === "pending_approval" ? "This request is waiting for approval. Sourcing can start once it's approved." : `This request is ${request.status}, so it can't be sourced.`);
   }
   const id = newId("evt");
-  const reference = await nextReference(ctx.orgId, "SE", 301);
   const due = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
   await db().tx(async () => {
+    const reference = await nextReference(ctx.orgId, "SE", 301);
     await db().run("INSERT INTO sourcing_events (id, org_id, request_id, reference, title, status, response_due, created_at) VALUES (?,?,?,?,?,?,?,?)", [id, ctx.orgId, requestId, reference, request.title, "draft", due, new Date().toISOString()]);
     if (request.status === "approved" || request.status === "submitted") await db().run("UPDATE purchase_requests SET status = 'sourcing' WHERE org_id = ? AND id = ?", [ctx.orgId, requestId]);
     await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "sourcing.event_created", entityType: "sourcing_event", entityId: id, authorization: "permission:sourcing.manage", result: "success" });
@@ -405,12 +408,13 @@ export async function issueRfq(ctx: Ctx, eventId: string) {
   return { sent, failed: failures.length, failures };
 }
 
+const finite = (msg: string) => z.coerce.number().refine((v) => Number.isFinite(v) && v < 1e12, msg);
 export const QuoteInputSchema = z.object({
   supplierId: z.string().min(1, "Choose the supplier"),
-  unitPrice: z.union([z.literal(""), z.coerce.number().positive()]).optional(),
-  quantity: z.union([z.literal(""), z.coerce.number().positive()]).optional(),
-  shipping: z.union([z.literal(""), z.coerce.number().min(0)]).optional(),
-  taxesFees: z.union([z.literal(""), z.coerce.number().min(0)]).optional(),
+  unitPrice: z.union([z.literal(""), finite("Enter a realistic unit price").refine((v) => v > 0, "The unit price must be greater than zero")]).optional(),
+  quantity: z.union([z.literal(""), finite("Enter a realistic quantity").refine((v) => v > 0, "The quantity must be greater than zero")]).optional(),
+  shipping: z.union([z.literal(""), finite("Enter a realistic freight amount").refine((v) => v >= 0, "Freight can't be negative")]).optional(),
+  taxesFees: z.union([z.literal(""), finite("Enter a realistic amount for taxes and fees").refine((v) => v >= 0, "Taxes and fees can't be negative")]).optional(),
   moq: z.union([z.literal(""), z.coerce.number().int().min(0)]).optional(),
   paymentTerms: z.string().trim().max(40).optional(),
   deliveryDays: z.union([z.literal(""), z.coerce.number().int().min(0)]).optional(),
@@ -418,7 +422,7 @@ export const QuoteInputSchema = z.object({
   certifications: z.array(z.string()).default([]),
   conditions: z.string().trim().max(2000).default(""),
   rawText: z.string().max(20000).optional(),
-});
+}).refine((q) => (q.unitPrice !== undefined && q.unitPrice !== "") || (q.rawText ?? "").trim().length >= 20, { message: "Enter the unit price, or paste the supplier's quotation text.", path: ["unitPrice"] });
 
 const nz = (v: number | "" | undefined) => (v === "" || v === undefined ? null : v);
 
@@ -489,6 +493,8 @@ export interface Comparison {
   summary: string;
   quantity: number;
   requirement: { maxLeadTimeDays: number | null; requiredCertifications: string[]; budgetTotal: number | null };
+  /** Security flags on each supplier's proposal text (prompt injection, payment changes, pressure). */
+  flags: Record<string, string[]>;
 }
 
 export async function compareEvent(ctx: Ctx, eventId: string): Promise<Comparison> {
@@ -512,7 +518,12 @@ export async function compareEvent(ctx: Ctx, eventId: string): Promise<Compariso
   }));
   const requirement = { maxLeadTimeDays: request.max_lead_time_days, requiredCertifications: request.certs, budgetTotal: request.budget_total };
   const rows = compareQuotes(inputs, { quantity, ...requirement });
-  return { eventId, rows, summary: comparisonSummary(rows), quantity, requirement };
+  const flags: Record<string, string[]> = {};
+  for (const q of quotations) {
+    const codes = json.parse<{ code: string }[]>(q.flags, []).map((f) => f.code);
+    if (codes.length) flags[q.supplier_id] = [...new Set([...(flags[q.supplier_id] ?? []), ...codes])];
+  }
+  return { eventId, rows, summary: comparisonSummary(rows), quantity, requirement, flags };
 }
 
 /** Award creates an approval; it is not a commitment until approved. */
@@ -523,12 +534,16 @@ export async function requestAward(ctx: Ctx, eventId: string, supplierId: string
   const cmp = await compareEvent(ctx, eventId);
   const row = cmp.rows.find((r) => r.supplierId === supplierId);
   if (!row) throw new ValidationError("That supplier has not submitted a proposal for this event.");
-  const existing = await db().get("SELECT 1 FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending'", [ctx.orgId, eventId]);
-  if (existing) throw new ValidationError("An award is already waiting for approval.");
   const top = cmp.rows.find((r) => r.rank === 1);
   const justification = note.trim() || (top && top.supplierId !== supplierId ? "" : "Ranked first in the comparison.");
   if (top && top.supplierId !== supplierId && note.trim().length < 10) throw new ValidationError("Explain why you are not awarding the top-ranked proposal.");
+  if (cmp.flags[supplierId]?.length && note.trim().length < 10) throw new ValidationError(`${row.supplierName}'s proposal was flagged (${cmp.flags[supplierId].join(", ").replace(/_/g, " ")}). Explain why you trust it before awarding.`);
   await db().tx(async () => {
+    // Lock the event so concurrent award requests can't each see "nothing pending" and all create one.
+    const locked = await db().get<{ status: string }>("SELECT status FROM sourcing_events WHERE org_id = ? AND id = ? FOR UPDATE", [ctx.orgId, eventId]);
+    if (!locked || locked.status === "cancelled" || locked.status === "awarded") throw new ValidationError("This event can't be awarded now. Refresh the page.");
+    const existing = await db().get("SELECT 1 FROM approvals WHERE org_id = ? AND entity_id = ? AND kind = 'award' AND status = 'pending'", [ctx.orgId, eventId]);
+    if (existing) throw new ValidationError("An award is already waiting for approval.");
     await createApproval({
       orgId: ctx.orgId, kind: "award", entityType: "sourcing_event", entityId: eventId,
       title: `Award ${event.reference} to ${row.supplierName}`,

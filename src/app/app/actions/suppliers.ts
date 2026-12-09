@@ -51,7 +51,8 @@ export async function addSupplierNoteAction(_: ActionResult | null, fd: FormData
 export async function updatePaymentDetailsAction(_: ActionResult | null, fd: FormData) {
   return run(async (ctx) => {
     const r = await updatePaymentDetails(ctx, str(fd, "id"), { bankName: str(fd, "bankName"), accountNumber: str(fd, "accountNumber"), routing: str(fd, "routing") });
-    return !r.changed ? "These details match what is on file." : "Payment details changed. Payments and commitments to this supplier are on hold until another person verifies the change.";
+    if (r.unchanged) return "These details match what is on file.";
+    return r.changed ? "Payment details changed. Payments and commitments to this supplier are on hold until another person verifies the change." : "Payment details recorded. Only a fingerprint is stored.";
   }, ["/app"]);
 }
 

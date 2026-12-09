@@ -12,8 +12,20 @@ export function sameOrigin(req: Request): boolean {
   return site === "same-origin" || site === "none";
 }
 
-/** Only same-site relative paths, so a crafted link can't send people elsewhere after sign-in. */
+/**
+ * Only same-site relative paths, so a crafted link can't send people elsewhere after sign-in.
+ * Browsers strip tabs and newlines from URLs ("/\t/evil.example" becomes "//evil.example"), so any
+ * control character, whitespace or backslash is refused, and the result is re-checked by parsing.
+ */
 export function safeReturnTo(value: string | null | undefined, fallback = "/app"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\") || value.length > 500) return fallback;
-  return value;
+  if (!value || value.length > 500 || !value.startsWith("/") || value.startsWith("//")) return fallback;
+  if (/[\u0000-\u001f\u007f\s\\]/.test(value)) return fallback;
+  try {
+    const base = new URL("http://margin.invalid");
+    const u = new URL(value, base);
+    if (u.origin !== base.origin) return fallback;
+    return u.pathname + u.search + u.hash;
+  } catch {
+    return fallback;
+  }
 }

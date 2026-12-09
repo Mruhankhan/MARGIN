@@ -1,4 +1,5 @@
 import "@/styles/screens/intel.css";
+import { FileInput } from "@/components/client/file-input";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { can } from "@/server/services/context";
@@ -32,7 +33,7 @@ export default async function UploadContractPage() {
           <div className="form-grid">
             <label className="field span-2">
               <span className="field-label">File</span>
-              <input className="input int-file" type="file" name="file" accept=".pdf,.docx,.txt,.md" required />
+              <FileInput className="input int-file" name="file" accept=".pdf,.docx,.txt,.md" required />
               <span className="field-hint">Scanned PDFs without a text layer can&apos;t be read yet; upload a text-based version.</span>
             </label>
             <label className="field">

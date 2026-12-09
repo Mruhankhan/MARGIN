@@ -23,7 +23,7 @@ export const COMPANY_SIZES = ["1-10", "11-50", "51-200", "201-1000", "1001-5000"
 
 const money = z.coerce.number().min(0).max(1_000_000_000_000);
 
-export const OrganizationInput = z.object({
+const OrganizationFields = z.object({
   name: z.string().trim().min(2, "Enter your company name").max(120),
   industry: z.enum(Object.keys(INDUSTRIES) as [keyof typeof INDUSTRIES, ...(keyof typeof INDUSTRIES)[]]),
   companySize: z.enum(COMPANY_SIZES).optional().or(z.literal("")).transform((v) => v || null),
@@ -42,6 +42,9 @@ export const OrganizationInput = z.object({
   maxTotalPurchase: money.default(100000),
   maxContractValue: money.default(250000),
 });
+export const OrganizationInput = OrganizationFields
+  .refine((v) => v.maxTotalPurchase >= 1 && v.maxContractValue >= 1, { message: "The largest purchase and contract value must be at least $1.", path: ["maxTotalPurchase"] })
+  .refine((v) => v.approvalThreshold <= v.maxTotalPurchase, { message: "The approval threshold can't be higher than the largest allowed purchase, or nothing would ever need approval.", path: ["approvalThreshold"] });
 
 /**
  * Creates an organization with the signed-in account as its first administrator.
@@ -90,7 +93,7 @@ export async function getOrganization(ctx: Ctx) {
   ))!;
 }
 
-const ProfileInput = OrganizationInput.pick({ name: true, industry: true, companySize: true, country: true, website: true });
+const ProfileInput = OrganizationFields.pick({ name: true, industry: true, companySize: true, country: true, website: true });
 
 export async function updateOrganizationProfile(ctx: Ctx, input: unknown) {
   assertCan(ctx, "policies.manage");

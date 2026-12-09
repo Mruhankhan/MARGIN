@@ -45,13 +45,15 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   };
   const others = INTEGRATIONS.filter((i) => i.category !== "email");
   const groups = [...new Set(others.map((i) => i.category))];
+  // Only trust the address if that mailbox really is connected; the query string is just a hint.
+  const connectedNow = sp.mail_connected ? (await listConnections(ctx)).find((m) => m.status === "connected" && m.email_address.toLowerCase() === String(sp.mail_connected).toLowerCase())?.email_address ?? null : null;
   return (
     <>
       <PageHeader title="Integrations" sub="What Margin is connected to. A status only says Connected or Configured when it has been set up." />
-      {sp.mail_connected ? (
+      {sp.mail_connected && connectedNow ? (
         <div className="mb-4">
           <Notice tone="good" title="Mailbox connected">
-            {sp.mail_connected} can now send supplier email from Margin. Send a test RFQ to a colleague&apos;s address to confirm delivery.
+            {connectedNow} can now send supplier email from Margin. Send a test RFQ to a colleague&apos;s address to confirm delivery.
           </Notice>
         </div>
       ) : null}

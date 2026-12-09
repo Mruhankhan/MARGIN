@@ -21,7 +21,8 @@ export async function inviteMemberAction(_: ActionResult | null, fd: FormData): 
     await rateLimit(`invite:${ctx.userId}`, 30, 3600);
     const email = str(fd, "email");
     const inv = await inviteMember(ctx, { email, role: str(fd, "role"), approvalLimit: str(fd, "approvalLimit") || 0, title: str(fd, "title") });
-    return deliver(ctx, email.toLowerCase(), inv.token, inv.expiresAt);
+    const out = await deliver(ctx, email.toLowerCase(), inv.token, inv.expiresAt);
+    return inv.replaced ? { ...out, message: `${out.message} This replaces the earlier invitation to ${email.toLowerCase()}; its link no longer works.` } : out;
   }, ["/app/people", "/app/setup"]);
 }
 

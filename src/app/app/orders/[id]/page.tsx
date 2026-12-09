@@ -1,4 +1,5 @@
 import "@/styles/screens/orders.css";
+import { recordTitle } from "@/server/services/titles";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { can } from "@/server/services/context";
@@ -6,7 +7,7 @@ import { getOrder } from "@/server/services/orders";
 import { listAudit } from "@/server/services/audit";
 import { loadOr404 } from "@/components/server/load";
 import { usd, num } from "@/shared/money";
-import { fmtDate, fmtDateTime, relative, daysBetween } from "@/shared/dates";
+import { fmtDate, fmtDateTime, relative, daysBetween, latestToday } from "@/shared/dates";
 import { PageHeader, Panel, StatusBadge, Dl, Notice, Metrics, Metric, Empty } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/client/action-form";
 import { DateInput } from "@/components/client/date-input";
@@ -14,9 +15,12 @@ import { PrintButton } from "@/components/client/print-button";
 import { acknowledgeOrderAction, cancelOrderAction, sendOrderAction } from "../../actions/orders";
 import { recordDeliveryAction } from "../../actions/procurement";
 
-export const metadata = { title: "Purchase order" };
 
 const OPEN = new Set(["issued", "acknowledged", "partially_delivered"]);
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: await recordTitle("order", (await params).id, "Purchase order") };
+}
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();
@@ -196,7 +200,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   <div className="form-grid">
                     <label className="field">
                       <span className="field-label">Date received</span>
-                      <DateInput className="input" name="deliveredDate" required max={new Date().toISOString().slice(0, 10)} />
+                      <DateInput className="input" name="deliveredDate" required max={latestToday()} />
                     </label>
                     <label className="field">
                       <span className="field-label">Quantity received</span>

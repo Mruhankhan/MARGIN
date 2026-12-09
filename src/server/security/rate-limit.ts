@@ -27,7 +27,13 @@ export async function rateLimit(key: string, limit: number, windowSeconds: numbe
   if (Math.random() < 0.01) await db().run("DELETE FROM rate_limits WHERE window_start < ?", [new Date(now.getTime() - 86_400_000).toISOString()]);
 }
 
-/** Best-effort client address for rate-limit keys (Vercel sets x-forwarded-for). */
+/**
+ * Best-effort client address for rate-limit keys. Forwarded headers are trusted only on Vercel (which
+ * overwrites them) or when TRUST_PROXY_HEADERS=1 says a trusted proxy sets them; otherwise a client could
+ * pick its own key.
+ */
 export function clientIp(h: Headers): string {
+  const trusted = process.env.VERCEL === "1" || process.env.TRUST_PROXY_HEADERS === "1";
+  if (!trusted) return "direct";
   return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
 }

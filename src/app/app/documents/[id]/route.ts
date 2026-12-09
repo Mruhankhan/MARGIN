@@ -14,6 +14,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const ctx = await getCtx();
   if (!ctx) return new NextResponse("Sign in to download this file.", { status: 401 });
   const { id } = await params;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return new NextResponse("Not found", { status: 404 });
   try {
     const d = await getDocumentFile(ctx, id);
     await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "document.downloaded", entityType: d.entity_type, entityId: d.entity_id, authorization: "permission:suppliers.read", result: "success", detail: { documentId: id } });

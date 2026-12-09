@@ -82,7 +82,7 @@ export interface MessageRow {
   security_flags: string;
   to_address: string | null;
   from_address: string | null;
-  delivery_status: "not_sent" | "sent" | "failed";
+  delivery_status: "not_sent" | "sent" | "failed" | "sent_manually";
   delivery_error: string | null;
   provider_thread_id: string | null;
   created_at: string;
@@ -395,6 +395,26 @@ export async function retrySend(ctx: Ctx, negotiationId: string, messageId: stri
   if (!m) throw new NotFoundError("Message");
   if (m.status !== "send_failed") throw new ValidationError("Only messages whose sending failed can be retried.");
   return sendMessage(ctx, negotiationId, messageId, { type: "user", ctx }, "permission:communications.send (retry of an approved message)");
+}
+
+/**
+ * A person sent an approved message themselves (for example from their own email, because no mailbox is
+ * connected). Margin records that honestly ("sent outside Margin by …") so the negotiation can continue.
+ */
+export async function markSentManually(ctx: Ctx, negotiationId: string, messageId: string) {
+  assertCan(ctx, "communications.send");
+  const n = await load(ctx, negotiationId);
+  await db().tx(async () => {
+    const m = await db().get<{ status: string; direction: string }>("SELECT status, direction FROM negotiation_messages WHERE org_id = ? AND id = ? AND negotiation_id = ? FOR UPDATE", [ctx.orgId, messageId, negotiationId]);
+    if (!m || m.direction !== "outbound") throw new NotFoundError("Message");
+    if (m.status !== "send_failed") throw new ValidationError("Only an approved message that Margin couldn't send can be marked as sent by you.");
+    const now = new Date().toISOString();
+    await db().run("UPDATE negotiation_messages SET status = 'sent', delivery_status = 'sent_manually', delivery_error = NULL, sent_at = ? WHERE org_id = ? AND id = ?", [now, ctx.orgId, messageId]);
+    const fresh = await load(ctx, negotiationId);
+    if (fresh.status === "active" || fresh.status === "awaiting_approval") await setStatus(ctx, fresh, "send_counter");
+    await addEvent(ctx.orgId, n.supplier_id, "negotiation", "Counteroffer sent outside Margin", `${ctx.name} sent the approved message themselves.`, ctx.name, { type: "negotiation", id: negotiationId });
+    await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "message.sent_manually", entityType: "negotiation", entityId: negotiationId, authorization: "permission:communications.send", result: "success", detail: { messageId } });
+  });
 }
 
 export const SupplierResponseInput = z.object({

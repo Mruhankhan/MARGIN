@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icon, type IconName } from "@/components/ui";
 import { runCommandAction } from "@/app/app/actions/other";
 import type { ActionResult } from "@/app/app/actions/result";
@@ -50,18 +51,84 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     window.addEventListener("margin:nav", h);
     return () => window.removeEventListener("margin:nav", h);
   }, []);
+  // Tell the menu button the drawer's state; while open, Escape closes it and focus moves into it.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("margin:nav-state", { detail: open }));
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      document.querySelector<HTMLElement>(".menu-toggle")?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    const t = window.setTimeout(() => document.querySelector<HTMLElement>("#app-sidebar a")?.focus(), 50);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.clearTimeout(t);
+    };
+  }, [open]);
+  // A tap on any link in the drawer closes it, including the link to the page already open.
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => {
+      if ((e.target as HTMLElement).closest?.("#app-sidebar a")) setOpen(false);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [open]);
+  // The Help and account menus are <details>: close them on Escape, on a click elsewhere, and when the other opens.
+  useEffect(() => {
+    const menus = () => Array.from(document.querySelectorAll<HTMLDetailsElement>("details.help-menu, details.user-menu"));
+    const onDown = (e: PointerEvent) => {
+      for (const d of menus()) if (d.open && !d.contains(e.target as Node)) d.open = false;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      for (const d of menus()) {
+        if (d.open) {
+          d.open = false;
+          d.querySelector<HTMLElement>("summary")?.focus();
+        }
+      }
+    };
+    const onToggle = (e: Event) => {
+      const t = e.target as HTMLDetailsElement;
+      if (t.open) for (const d of menus()) if (d !== t) d.open = false;
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("toggle", onToggle, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("toggle", onToggle, true);
+    };
+  }, []);
   return (
     <div className="shell" data-nav={open ? "open" : "closed"}>
       {children}
-      {open ? <div className="scrim" style={{ zIndex: 40 }} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
+      {open ? <div className="scrim" style={{ zIndex: 350 }} onClick={() => setOpen(false)} aria-hidden="true" /> : null}
     </div>
   );
 }
 
 export function MenuButton() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const h = (e: Event) => setOpen(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener("margin:nav-state", h);
+    return () => window.removeEventListener("margin:nav-state", h);
+  }, []);
   return (
-    <button type="button" className="btn btn-ghost btn-icon menu-toggle" aria-label="Open navigation" onClick={() => window.dispatchEvent(new Event("margin:nav"))}>
-      <Icon name="menu" />
+    <button
+      type="button"
+      className="btn btn-ghost btn-icon menu-toggle"
+      aria-label={open ? "Close navigation" : "Open navigation"}
+      aria-expanded={open}
+      aria-controls="app-sidebar"
+      onClick={() => window.dispatchEvent(new Event("margin:nav"))}
+    >
+      <Icon name={open ? "x" : "menu"} />
     </button>
   );
 }
@@ -100,6 +167,9 @@ export function TopSearch() {
     >
       <Icon name="search" size={14} />
       <input type="search" placeholder="Search suppliers, requests, contracts" aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Link href="/app/search" className="btn btn-ghost btn-icon topbar-search-link" aria-label="Search">
+        <Icon name="search" />
+      </Link>
     </form>
   );
 }
@@ -150,6 +220,8 @@ export function CommandPalette({ canRun, llm }: { canRun: boolean; llm: string }
     const h = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        // The guided tour owns the screen while it runs.
+        if (document.querySelector(".tour")) return;
         setOpen((o) => !o);
       }
       if (e.key === "Escape") setOpen(false);
@@ -168,7 +240,9 @@ export function CommandPalette({ canRun, llm }: { canRun: boolean; llm: string }
         <span className="hide-sm">Ask Margin</span>
         <span className="kbd hide-sm">⌘K</span>
       </button>
-      {open ? (
+      {open
+        ? // Rendered on <body>: the top bar's backdrop blur would otherwise confine the backdrop to the bar.
+          createPortal(
         <>
           <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
           <div className="dialog" role="dialog" aria-modal="true" aria-label="Ask Margin">
@@ -177,6 +251,9 @@ export function CommandPalette({ canRun, llm }: { canRun: boolean; llm: string }
               <input ref={input} name="command" value={text} onChange={(e) => setText(e.target.value)} placeholder="Tell Margin what you need" aria-label="Command" disabled={!canRun} maxLength={1000} />
               <button type="submit" className="btn btn-primary btn-sm" disabled={pending || !canRun || text.trim().length < 4}>
                 {pending ? "Working…" : "Run"}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label="Close Ask Margin" onClick={() => setOpen(false)}>
+                <Icon name="x" size={14} />
               </button>
             </form>
             <div style={{ maxHeight: "60vh", overflowY: "auto" }}>
@@ -247,8 +324,10 @@ export function CommandPalette({ canRun, llm }: { canRun: boolean; llm: string }
               )}
             </div>
           </div>
-        </>
-      ) : null}
+        </>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

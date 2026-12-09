@@ -134,7 +134,7 @@ export function extractFields(text: string): ContractFields {
   const unit = text.match(/\$\s?(\d{1,6}(?:\.\d{2,4})?)\s*(?:usd\s*)?(?:per|\/)\s*(?:unit|piece|pc|each)/i);
   const value = text.match(/(?:total|aggregate|estimated) (?:contract )?value of\s*\$\s?([\d,]+(?:\.\d{2})?)/i);
   const date = text.match(/(?:effective|commenc\w*|starting|from)\s+(?:date\s+)?(?:as of\s+|on\s+)?([A-Z][a-z]+ \d{1,2}, \d{4}|\d{4}-\d{2}-\d{2})/);
-  const autoRenewal = /automatically renew|auto-renew|shall renew automatically|successive renewal/i.test(text)
+  const autoRenewal = /automatically renew|auto-?renew|renews? automatically|shall renew automatically|successive (renewal|terms?)|evergreen/i.test(text) && !/shall not (automatically )?renew|no automatic renewal/i.test(text)
     ? true
     : /shall not (automatically )?renew|no automatic renewal/i.test(text)
       ? false

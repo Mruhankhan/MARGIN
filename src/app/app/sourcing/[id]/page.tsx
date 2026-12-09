@@ -1,4 +1,5 @@
 import "@/styles/screens/sourcing.css";
+import { recordTitle } from "@/server/services/titles";
 import Link from "next/link";
 import { requireCtx } from "@/server/auth/session";
 import { getEvent } from "@/server/services/procurement";
@@ -15,6 +16,10 @@ import { orderForEvent } from "@/server/services/orders";
 import { orderFromAwardAction } from "../../actions/orders";
 import { DateInput } from "@/components/client/date-input";
 import { inviteSuppliersAction, removeInvitationAction, generateRfqAction, issueRfqAction, recordQuoteAction, setEventStatusAction } from "../../actions/procurement";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: await recordTitle("event", (await params).id, "Sourcing event") };
+}
 
 export default async function SourcingEventPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCtx();

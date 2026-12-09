@@ -1,72 +1,66 @@
-# Margin design system
+# Margin design system ("Margin daylight")
 
-Tokens live in `src/app/globals.css`. Application components are in `src/styles/app.css`, and the marketing and sign-in pages are in `src/styles/site.css`. This file explains the choices; the CSS is the source of truth.
-
-## Research note
-
-The brief asked for a review of reference products before designing. Web access from the build environment failed (DNS lookups returned ENOTFOUND), so no reference sites were reviewed. The direction below comes from the subject itself: purchasing, contracts and supplier ledgers.
+Tokens live in `src/app/globals.css` (`:root` for light, `html[data-theme="dark"]` for dark). The application's components are in `src/styles/app.css`, with page-specific styles in `src/styles/screens/*.css`. The guided tour is in `src/styles/tour.css`. The marketing and sign-in pages are in `src/styles/site.css` and `marketing.css`. This file explains the choices; the CSS is the source of truth.
 
 ## Direction
 
-Margin should feel like a well-kept commercial ledger rather than a generic dashboard. It needs to be calm, exact and trustworthy, because people approve real money in it.
+Margin should feel calm, exact and trustworthy, because people approve real money in it. The app shares the marketing site's daylight palette: warm ivory surfaces, navy ink, periwinkle for action, lavender for decisions a person must make, and powder blue for information and agents. There are no dark marketing bands, gradients only as faint washes, and no decorative illustration.
 
-- **One signature element: the price corridor.** The negotiation chart shows the band between target and walk-away price, with each side's offers stepping toward it. It appears on the marketing hero and in the negotiation workspace, and the logo echoes it with two offset bars.
-- **Numbers are the content.** Prices and savings use tabular figures and are large where a decision depends on them, such as $11.20 and $96,000.
-- **Provenance is visible.** Every supplier fact carries a label: verified, supplier-provided, third-party, AI estimate or not available. Missing data is shown as missing.
-- **Restraint.** No gradients, no decorative illustration and no motion except loading shimmer and state changes. Reduced motion is respected.
+- **Numbers are the content:** prices and savings use tabular figures and are large where a decision depends on them.
+- **Provenance is visible:** supplier facts carry a label (verified, supplier-provided, third-party, AI estimate, not available), and missing data is shown as missing.
+- **Restraint:** motion only for state changes and the guided tour, and reduced motion is respected.
 
-## Colour
+## Colour (light; dark is a separately chosen palette)
 
-Light is the default. Dark is a separately chosen palette, not an inversion. It is set by `html[data-theme="dark"]`, chosen in the top bar or Settings, and stored in `localStorage` under `margin-theme`.
+| Token | Light | Use |
+|---|---|---|
+| `--paper` | #f8f6f1 | Page background (ivory) |
+| `--surface` / `--raised` | #fdfcfa / #ffffff | Panels, cards, dialogs |
+| `--sunken` | #f1f2f7 | Sidebar rail, table headers |
+| `--ink`, `--ink-2`, `--ink-3` | #141a2e, #474f66, #5f677d | Text, from primary to tertiary |
+| `--forest` (periwinkle) | #4c60c4 | Primary actions, focus, the brand accent. The token name is historical. |
+| `--copper` (lavender) | #7a66d6 | Human authority: approvals, decisions waiting on a person |
+| `--info` (powder blue) | #1d6690 | Information and agent activity |
+| `--good` / `--warn` / `--bad` | see CSS | Status only, always with a label or icon |
+| `--field-*` | wash #f6f7fc, edge #9a9fb2, placeholder #6b7289 | Text fields: a soft wash with a 3:1 edge, white with a periwinkle ring on focus |
+| `--tour-*` | navy veil, periwinkle ring and glow | The guided tour's spotlight and card |
+| `--print-*` | black on white | Printed documents (purchase orders), whatever the theme |
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--paper` | #eeede8 | #141719 | Page background |
-| `--surface` | #f8f7f4 | #1b1f22 | Panels |
-| `--ink` | #1c2024 | #e7e5df | Text |
-| `--ink-2` | #4f555b | #b2b4b1 | Secondary text |
-| `--forest` | #1e4636 | #6fb08f | Primary actions, brand |
-| `--copper` | #a65a2c | #d98d5e | Brand accent, attention that is not an alert |
-| `--good` / `--warn` / `--bad` / `--info` | see CSS | see CSS | Status only, always with an icon or label |
-| `--series-ours` | #00826f | #4fa37c | Our offers in charts |
-| `--series-supplier` | #d0702f | #d4743a | Supplier offers in charts |
-
-The marketing site's oversight section and the sign-in side panel use a dark green-black (#1b2421) band in both themes.
+The marketing page (`.mk`) and the sign-in frame (`.auth`) always render in daylight, even when the app theme is dark.
 
 ## Type
 
-- **Newsreader** (variable serif) for page titles and marketing headlines. It gives the ledger voice.
-- **IBM Plex Sans** for interface text, tables and numbers, with tabular figures (`.tnum`).
-- **Scale:** 11.5, 12.5, 14 (base), 15.5, 18, 22, 28 and 40 px. Marketing headlines are fluid with `clamp()`.
-- **Case:** labels and buttons use sentence case. There are no all-caps eyebrow labels, and no middle-dot meta strings or arrow suffixes on links.
+- **Geist** (`--font-head`) for headings: page titles at 30px/600, panel and section titles at 600.
+- **IBM Plex Sans** (`--font-ui`) for interface text, tables and numbers, with tabular figures (`.tnum`).
+- **Newsreader** (`--font-display`) only for the wordmark and for contract and clause text.
+- **Case:** sentence case everywhere. There are no all-caps labels, no middle-dot meta strings and no arrow suffixes on links.
 
 ## Layout
 
-- **App shell:** a fixed sidebar with four groups (Workspace, Procurement, Commercial intelligence, Administration) and a top bar holding search, Ask Margin (⌘K), notifications, theme and the user menu.
-- **Pages:** each page opens with `PageHeader` (title, one-line purpose, primary action), followed by panels. Detail pages use a main/aside grid. The negotiation workspace has three columns: authority and supplier, then corridor and conversation, then recommendation and next step.
-- **Marketing:** left-aligned, with an asymmetric 5:7 grid. Numbered markers appear only where the content is a real sequence (How it works).
-- **Spacing:** a 4px base (`--s1` to `--s16`). Radius is 3px for chips, 6px for panels and 10px for the preview window.
+- **App shell:** a 248px sidebar in four groups (Workspace, Procurement, Commercial intelligence, Administration). Below 960px it becomes a drawer; when closed it is hidden from keyboard and screen readers, and when open Escape closes it.
+- **Top bar:** search (an icon on phones), Ask Margin (⌘K), notifications, Help (the guided tour), theme and the account menu. The menus close on Escape and on a click outside.
+- **Pages:** `PageHeader` (title, one-line purpose, primary action), then `Metrics` where numbers lead, then panels. Detail pages use `grid-main-aside`. Every column can shrink (`minmax(0, 1fr)`), and wide tables scroll inside their panel.
+- **Radii:** `--r-sm` 6px, `--r-md` 10px, `--r-lg` 14px. Buttons and badges are pills.
 
 ## Components
 
-- **Status and data:** `Badge` and `StatusBadge`, `Provenance`, `Metric`, `Notice`, `Empty`.
-- **Tables:** `DataTable`, with search, filters, sortable headers (`aria-sort`), row links and pagination.
-- **Forms:** `ActionForm` and `Submit`, with pending state, inline errors and confirmation for destructive actions.
-- **Charts** (`components/client/charts.tsx`): `Bars`, `HBars`, `PriceCorridor`, `Sparkline`.
-  - Inline SVG with round axis ticks, a legend whenever there are two or more series, hover and focus tooltips, and a "Show table" alternative.
-  - Series colours are not reused for status.
+- **Status and data:** `Badge` and `StatusBadge`, `Provenance`, `Metric` and `Metrics`, `Notice`, `Empty` (a title plus the next action).
+- **Tables:** `DataTable` with search, status tabs with counts, sortable headers (`aria-sort`), row links and pagination.
+- **Forms:** `ActionForm` and `Submit`:
+  - the pending state disables the button;
+  - the server's error is shown, and what was typed is kept;
+  - fields reset after a success;
+  - a button's value (approve or reject) is always sent;
+  - optional confirmation for destructive actions.
 
-## States
-
-- **Loading:** a skeleton shimmer, via `loading.tsx`.
-- **Empty:** a title plus the next action to take.
-- **Error:** what failed and how to retry, via `error.tsx`.
-- **Not found:** "That record isn't in your workspace", which also covers records belonging to another tenant.
-- **Permission:** the action is shown but blocked, naming the permission or approval limit that stops it and who can do it instead.
+  Plain server-action forms use `PendingButton`.
+- **Charts** (`components/client/charts.tsx`): inline SVG with a legend for two or more series, hover and focus tooltips, and a "Show table" alternative.
+- **Guided tour** (`components/client/tour.tsx`): a spotlight on real elements; a card beside the element (a sheet on phones); Tab stays inside the card; Escape pauses; progress is saved per member.
 
 ## Accessibility
 
-- Visible focus ring (`--focus`), a skip link and landmark regions.
-- Charts are keyboard-focusable and have table views.
-- Status is never shown by colour alone.
-- Layouts are responsive down to phone width; the sidebar becomes a drawer.
+- Keyboard focus is always visible. Buttons and links get a 2px periwinkle outline; elements inside clipping containers get an inset ring.
+- A skip link and landmark regions on every page; every control has a name and every field a label.
+- Text meets WCAG AA in both themes, and field edges meet 3:1.
+- On touch devices fields are 16px, so iOS doesn't zoom on focus.
+- Charts are keyboard-focusable and have table views. Status is never shown by colour alone.

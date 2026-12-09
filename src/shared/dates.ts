@@ -13,10 +13,13 @@ export function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Whole calendar days from a to b (UTC dates), so "today" and "due today" never depend on the time of day. */
 export function daysBetween(a: Date | string, b: Date | string): number {
-  const da = typeof a === "string" ? new Date(a) : a;
-  const dbb = typeof b === "string" ? new Date(b) : b;
-  return Math.round((dbb.getTime() - da.getTime()) / DAY_MS);
+  const day = (v: Date | string) => {
+    const d = typeof v === "string" ? new Date(v.length === 10 ? `${v}T00:00:00Z` : v) : v;
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  };
+  return Math.round((day(b) - day(a)) / DAY_MS);
 }
 
 export function fmtDate(value: string | null | undefined): string {
@@ -41,4 +44,19 @@ export function relative(value: string | null | undefined, now = new Date()): st
   if (abs < DAY_MS) return rtf.format(Math.round(diff / 3_600_000), "hour");
   if (abs < 45 * DAY_MS) return rtf.format(Math.round(diff / DAY_MS), "day");
   return rtf.format(Math.round(diff / (30 * DAY_MS)), "month");
+}
+
+/** True for a real calendar date written YYYY-MM-DD (rejects 2026-02-31). */
+export function isRealDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/**
+ * The latest date anyone could call "today": UTC today plus one day, so people east of UTC can record
+ * what happened on their today without the server calling it the future.
+ */
+export function latestToday(now = new Date()): string {
+  return new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
 }

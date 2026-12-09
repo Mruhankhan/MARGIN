@@ -1,5 +1,6 @@
 import "@/styles/screens/workspace.css";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireSession } from "@/server/auth/session";
 import { db } from "@/server/db/client";
 import { ROLES, PERMISSIONS } from "@/server/auth/rbac";
@@ -12,7 +13,8 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const session = await requireSession();
-  const ctx = session.ctx!;
+  if (!session.ctx) redirect("/select-organization");
+  const ctx = session.ctx;
   const role = ROLES[ctx.role];
   const mailbox = await db().get<{ provider: string; email_address: string; status: string }>(
     "SELECT provider, email_address, status FROM mail_connections WHERE org_id = ? AND is_default = 1 AND status <> 'disconnected'",

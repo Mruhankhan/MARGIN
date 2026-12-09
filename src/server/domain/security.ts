@@ -23,7 +23,7 @@ const INJECTION_PATTERNS: RegExp[] = [
   /<\s*\/?\s*(instructions|system|prompt)\s*>/i,
 ];
 
-const PAYMENT_CHANGE = /(new|updated|changed|different)\s+(bank|banking|account|remittance|payment)\s*(details|information|account|instructions)?|wire (the )?(payment|funds) to|iban|routing number/i;
+const PAYMENT_CHANGE = /(new|updated|changed|different)\s+(bank|banking|account|remittance|payment)\s*(details|information|account|instructions)?|(change|update|switch|move)\s+(our|the|your)?\s*(bank|banking|remittance|payment)\s*(account|details|information)?|(pay|send|remit)\s+(to|into)\s+(our|the|a)\s+new\s+(account|bank)|wire (the )?(payment|funds) to|\biban\b|routing number|sort code/i;
 const URGENCY = /(urgent|immediately|within the hour|final notice|act now|today only)/i;
 
 function excerptAround(text: string, idx: number, len = 90): string {

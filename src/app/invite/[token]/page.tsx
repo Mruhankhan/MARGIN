@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PendingButton } from "@/components/client/pending-button";
 import { AuthFrame, AUTH_ERRORS, GoogleButton } from "@/components/auth";
 import { getSession } from "@/server/auth/session";
 import { configuredIntegrations } from "@/server/config";
@@ -73,9 +74,9 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
       {signedInAsInvitee ? (
         <form action={acceptInvitationAction}>
           <input type="hidden" name="token" value={token} />
-          <button type="submit" className="btn btn-primary btn-block">
+          <PendingButton className="btn btn-primary btn-block" pendingText="Joining…">
             Accept and join {inv.orgName}
-          </button>
+          </PendingButton>
         </form>
       ) : (
         <>
@@ -87,6 +88,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
           <GoogleButton invite={token} hint={inv.email} disabled={!configured} label="Accept with Google" />
           {session ? (
             <form action="/auth/signout" method="post" className="mt-3">
+              <input type="hidden" name="returnTo" value={`/invite/${token}`} />
               <button type="submit" className="btn btn-ghost btn-sm btn-inline">
                 Sign out of {session.account.email} first
               </button>
