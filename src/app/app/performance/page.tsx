@@ -70,7 +70,7 @@ export default async function PerformancePage() {
                     <td className="r hide-sm tnum">{r.defectRate != null ? pct(r.defectRate, 1) : <span className="muted">Not available</span>}</td>
                     <td className="r hide-sm tnum">{r.responsiveness != null ? `${Math.round(r.responsiveness)} h` : <span className="muted">Not available</span>}</td>
                     <td className="r hide-sm tnum">
-                      {r.lateDeliveries} of {r.deliveries}
+                      {r.deliveries ? `${r.lateDeliveries} of ${r.deliveries}` : <span className="muted">No deliveries</span>}
                     </td>
                   </tr>
                 ))}

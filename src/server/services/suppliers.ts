@@ -3,7 +3,7 @@ import { db, json } from "@/server/db/client";
 import { newId } from "@/shared/ids";
 import { scoreSupplier, type Fact, type SupplierScore } from "@/server/domain/scoring";
 import { paymentFingerprint } from "@/server/domain/security";
-import { assertCan, type Ctx, NotFoundError, ValidationError, can, ForbiddenError } from "./context";
+import { assertCan, type Ctx, NotFoundError, ValidationError, invalidInput, can, ForbiddenError } from "./context";
 import { recordAudit } from "./audit";
 import { notifyPermission } from "./notifications";
 import { getPolicy } from "./policies";
@@ -84,17 +84,32 @@ export async function listSuppliers(ctx: Ctx, f: SupplierFilters = {}): Promise<
     [ctx.orgId],
   );
   const weights = (await getPolicy(ctx.orgId)).scoringWeights;
-  const factLists = await Promise.all(rows.map((r) => factsFor(ctx.orgId, r.id)));
-  const items = rows.map((r, i) => {
-    const s = scoreSupplier(factLists[i], weights);
+  // Every supplier's facts in one query, grouped here (one query per supplier was slow on long lists).
+  const allFacts = await db().all<{ supplier_id: string; factor: string; value: number; provenance: string; source: string; recorded_at: string }>(
+    "SELECT supplier_id, factor, value, provenance, source, recorded_at FROM supplier_facts WHERE org_id = ?",
+    [ctx.orgId],
+  );
+  const factsBySupplier = new Map<string, Fact[]>();
+  for (const f of allFacts) {
+    const fact: Fact = { factor: f.factor as Fact["factor"], value: f.value, provenance: f.provenance as Fact["provenance"], source: f.source, recordedAt: f.recorded_at };
+    const list = factsBySupplier.get(f.supplier_id);
+    if (list) list.push(fact);
+    else factsBySupplier.set(f.supplier_id, [fact]);
+  }
+  const certsBySupplier = new Map<string, string[]>();
+  for (const c of certs) certsBySupplier.set(c.supplier_id, [...(certsBySupplier.get(c.supplier_id) ?? []), c.name]);
+  const perfBySupplier = new Map(perf.map((p) => [p.supplier_id, p.on_time]));
+  const spendBySupplier = new Map(spend.map((p) => [p.supplier_id, p.total]));
+  const items = rows.map((r) => {
+    const s = scoreSupplier(factsBySupplier.get(r.id) ?? [], weights);
     return {
       ...r,
       categoryList: json.parse<string[]>(r.categories, []),
-      certifications: certs.filter((c) => c.supplier_id === r.id).map((c) => c.name),
+      certifications: certsBySupplier.get(r.id) ?? [],
       score: s.total,
       coverage: s.coverage,
-      onTime: perf.find((p) => p.supplier_id === r.id)?.on_time ?? null,
-      spend12m: spend.find((p) => p.supplier_id === r.id)?.total ?? 0,
+      onTime: perfBySupplier.get(r.id) ?? null,
+      spend12m: spendBySupplier.get(r.id) ?? 0,
     };
   });
   const q = f.q?.toLowerCase().trim();
@@ -177,7 +192,7 @@ export const SupplierInput = z.object({
 export async function createSupplier(ctx: Ctx, input: unknown, origin: { source: "manual" | "opencorporates"; externalRef?: string | null } = { source: "manual" }): Promise<string> {
   assertCan(ctx, "suppliers.manage");
   const parsed = SupplierInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const s = parsed.data;
   if (VETTED.includes(s.status) && !can(ctx, "commitments.approve")) throw new ForbiddenError("New suppliers start as prospects. Someone with approval authority approves them.");
   const dup = await db().get<{ id: string; archived_at: string | null }>("SELECT id, archived_at FROM suppliers WHERE org_id = ? AND lower(name) = lower(?) ORDER BY archived_at NULLS FIRST LIMIT 1", [ctx.orgId, s.name]);
@@ -289,7 +304,7 @@ export const SupplierUpdateInput = SupplierInput.omit({ status: true, contactNam
 export async function updateSupplier(ctx: Ctx, id: string, input: unknown) {
   assertCan(ctx, "suppliers.manage");
   const parsed = SupplierUpdateInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   const before = await db().get<SupplierRow>("SELECT * FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, id]);
   if (!before) throw new NotFoundError("Supplier");
@@ -335,7 +350,7 @@ export const ContactInput = z.object({
 export async function addContact(ctx: Ctx, supplierId: string, input: unknown): Promise<string> {
   assertCan(ctx, "suppliers.manage");
   const parsed = ContactInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   if (!(await db().get("SELECT 1 FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, supplierId]))) throw new NotFoundError("Supplier");
   if (v.email && (await db().get("SELECT 1 FROM supplier_contacts WHERE org_id = ? AND supplier_id = ? AND lower(email) = ?", [ctx.orgId, supplierId, v.email]))) throw new ValidationError(`${v.email} is already a contact for this supplier.`);
@@ -355,7 +370,7 @@ async function loadContact(ctx: Ctx, contactId: string) {
 export async function updateContact(ctx: Ctx, contactId: string, input: unknown) {
   assertCan(ctx, "suppliers.manage");
   const parsed = ContactInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   const c = await loadContact(ctx, contactId);
   // A changed email address is unverified again: replies from it are no longer trusted.

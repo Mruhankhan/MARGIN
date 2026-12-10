@@ -89,13 +89,17 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
             const hasPermission = can(ctx, a.required_permission as Permission);
             const ownRequest = a.requester_user_id === ctx.userId || a.requested_by === ctx.userId || payload.requestedByUser === ctx.userId;
             const overLimit = COMMITMENT_KINDS.includes(a.kind) && a.amount != null && a.amount > ctx.approvalLimit;
+            // With no amount the limit can't be checked, so only an administrator may approve (the server enforces this too).
+            const needsAdmin = COMMITMENT_KINDS.includes(a.kind) && a.amount == null && ctx.role !== "admin";
             const blockedReason = !hasPermission
               ? `Needs the ${a.required_permission} permission, which your role does not have.`
               : ownRequest
                 ? "You requested this, so a different person must decide."
                 : overLimit
                   ? `This exceeds your approval limit of ${usd(ctx.approvalLimit)}. You can reject it, but approval needs someone with a higher limit.`
-                  : null;
+                  : needsAdmin
+                    ? "This commitment has no stated amount, so it can't be checked against your limit. You can reject it, but an administrator must approve it."
+                    : null;
             const limitApplies = a.status === "pending" && COMMITMENT_KINDS.includes(a.kind);
             return (
               <section key={a.id} id={a.id} className="panel gov-decision" data-current={i === 0 && a.status === "pending" ? "true" : undefined} aria-labelledby={`${a.id}-title`}>
@@ -161,7 +165,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                             <input className="input" name="note" placeholder="Required when rejecting" />
                           </label>
                           <div className="gov-decide-buttons">
-                            <Submit name="decision" value="approve" variant={i === 0 ? "primary" : "default"} disabled={overLimit} pendingText="Recording…">
+                            <Submit name="decision" value="approve" variant={i === 0 ? "primary" : "default"} disabled={overLimit || needsAdmin} pendingText="Recording…">
                               Approve
                             </Submit>
                             <Submit name="decision" value="reject" variant="danger" pendingText="Recording…">

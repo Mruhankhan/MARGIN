@@ -137,7 +137,7 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                     <input type="hidden" name="id" value={n.id} />
                     <label className="field">
                       <span className="field-label">Counteroffer price</span>
-                      <input className="input" name="price" type="number" step="0.01" min="0" max={n.max_price} placeholder={recommendation?.kind === "counter" ? recommendation.proposal.price.toFixed(2) : "Use the suggested price"} />
+                      <input className="input" name="price" type="number" step="0.01" min="0.01" max={n.max_price} placeholder={recommendation?.kind === "counter" ? recommendation.proposal.price.toFixed(2) : "Use the suggested price"} />
                       <span className="field-hint">Leave blank to use the suggested price. Anything above {usd(n.max_price, { cents: true })} is blocked.</span>
                     </label>
                     <div className="mt-2">
@@ -199,7 +199,7 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                       <div className="src-stack-form">
                         <label className="field">
                           <span className="field-label">Price per unit</span>
-                          <input className="input" name="price" type="number" step="0.01" min="0" required />
+                          <input className="input" name="price" type="number" step="0.01" min="0.01" required />
                         </label>
                         <label className="field">
                           <span className="field-label">Payment terms</span>
@@ -302,7 +302,7 @@ export default async function NegotiationPage({ params }: { params: Promise<{ id
                               <div className="src-stack-form">
                                 <label className="field">
                                   <span className="field-label">Price per unit</span>
-                                  <input className="input" name="price" type="number" step="0.01" min="0" required />
+                                  <input className="input" name="price" type="number" step="0.01" min="0.01" required />
                                 </label>
                                 <label className="field">
                                   <span className="field-label">Payment terms</span>

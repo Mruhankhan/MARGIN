@@ -3,7 +3,7 @@ import { db } from "@/server/db/client";
 import { newId } from "@/shared/ids";
 import { ROLES, ROLE_KEYS, type RoleKey } from "@/server/auth/rbac";
 import { randomToken, sha256 } from "@/server/security/crypto";
-import { assertCan, ForbiddenError, NotFoundError, ValidationError, type Ctx } from "./context";
+import { assertCan, ForbiddenError, NotFoundError, ValidationError, invalidInput, type Ctx } from "./context";
 import { recordAudit } from "./audit";
 import { notifyPermission } from "./notifications";
 
@@ -19,6 +19,8 @@ export interface MemberRow {
   status: "active" | "suspended" | "removed";
   created_at: string;
   last_active_at: string | null;
+  /** Whether a Google account has ever been linked to this membership. */
+  signed_in: boolean;
 }
 
 export interface InvitationRow {
@@ -52,7 +54,8 @@ export const MemberUpdateInput = z.object({
 export async function listMembers(ctx: Ctx, opts: { includeRemoved?: boolean } = {}): Promise<MemberRow[]> {
   return db().all<MemberRow>(
     `SELECT u.id, u.name, u.email, u.title, u.role, u.approval_limit, u.status, u.created_at,
-       (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last_active_at
+       (u.account_id IS NOT NULL) AS signed_in,
+       GREATEST(u.last_active_at, (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id)) AS last_active_at
      FROM users u WHERE u.org_id = ? ${opts.includeRemoved ? "" : "AND u.status <> 'removed'"} ORDER BY u.status, u.name`,
     [ctx.orgId],
   );
@@ -79,7 +82,7 @@ async function activeAdminCount(orgId: string): Promise<number> {
 export async function inviteMember(ctx: Ctx, input: unknown): Promise<{ invitationId: string; token: string; expiresAt: string; replaced?: boolean }> {
   assertCan(ctx, "members.manage");
   const parsed = InviteInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   const existing = await db().get<{ status: string }>("SELECT status FROM users WHERE org_id = ? AND lower(email) = ?", [ctx.orgId, v.email]);
   if (existing?.status === "active") throw new ValidationError(`${v.email} is already a member of this organization.`);
@@ -191,7 +194,7 @@ export async function updateMember(ctx: Ctx, userId: string, input: unknown) {
   assertCan(ctx, "members.manage");
   if (userId === ctx.userId) throw new ForbiddenError("You can't change your own role or approval limit. Ask another administrator.");
   const parsed = MemberUpdateInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   await db().tx(async () => {
     await db().get("SELECT pg_advisory_xact_lock(hashtext(?))", [`members:${ctx.orgId}`]);

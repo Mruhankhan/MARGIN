@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/server/db/client";
 import { newId } from "@/shared/ids";
-import { assertCan, NotFoundError, ValidationError, type Ctx } from "./context";
+import { assertCan, NotFoundError, ValidationError, invalidInput, type Ctx } from "./context";
 import { recordAudit } from "./audit";
 import { getPolicy } from "./policies";
 import { createApproval } from "./approval-store";
@@ -39,7 +39,7 @@ export const PurchaseOrderInput = z.object({
 export async function requestPurchaseOrder(ctx: Ctx, input: unknown): Promise<string> {
   assertCan(ctx, "sourcing.manage");
   const parsed = PurchaseOrderInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const p = parsed.data;
   const s = await db().get<{ name: string; archived_at: string | null; payment_hold: number; status: string }>("SELECT name, archived_at, payment_hold, status FROM suppliers WHERE org_id = ? AND id = ?", [ctx.orgId, p.supplierId]);
   if (!s) throw new NotFoundError("Supplier");
@@ -100,7 +100,7 @@ export const DeliveryInput = z.object({
 export async function recordDelivery(ctx: Ctx, poId: string, input: unknown) {
   assertCan(ctx, "sourcing.manage");
   const parsed = DeliveryInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   if (v.defects > v.quantity) throw new ValidationError("Defective units can't exceed the quantity received.");
   if (v.deliveredDate > latestToday()) throw new ValidationError("The delivery date can't be in the future.");
@@ -257,7 +257,7 @@ export const AcknowledgeInput = z.object({
 export async function acknowledgeOrder(ctx: Ctx, id: string, input: unknown) {
   assertCan(ctx, "sourcing.manage");
   const parsed = AcknowledgeInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   await db().tx(async () => {
     const o = await db().get<{ status: string; po_number: string; supplier_id: string; acknowledged_at: string | null }>("SELECT status, po_number, supplier_id, acknowledged_at FROM purchase_orders WHERE org_id = ? AND id = ? FOR UPDATE", [ctx.orgId, id]);

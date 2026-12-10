@@ -1,5 +1,6 @@
 import "@/styles/app.css";
 import { PendingButton } from "@/components/client/pending-button";
+import { Flash } from "@/components/client/flash";
 import "@/styles/screens/workspace.css";
 import "@/styles/tour.css";
 import Link from "next/link";
@@ -192,6 +193,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main id="main" className="content">
           {children}
         </main>
+        <Flash />
       </div>
     </ShellFrame>
     </TourProvider>

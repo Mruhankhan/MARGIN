@@ -35,6 +35,11 @@ export interface Session {
 
 const cookieOptions = (expires: Date) => ({ httpOnly: true, secure: isProduction(), sameSite: "lax" as const, path: "/", expires });
 
+/** Records that a membership was used, for "Last active" on People. Kept after the session ends. */
+async function markActive(userId: string, now: number): Promise<void> {
+  await db().run("UPDATE users SET last_active_at = ? WHERE id = ?", [new Date(now).toISOString(), userId]);
+}
+
 /** Creates a session for a signed-in account and sets the cookie. Call from a route handler or server action. */
 export async function createSession(accountId: string, membership: { userId: string; orgId: string } | null): Promise<void> {
   const token = randomToken();
@@ -46,6 +51,7 @@ export async function createSession(accountId: string, membership: { userId: str
     [sha256(token), accountId, membership?.userId ?? null, membership?.orgId ?? null, new Date(now + IDLE_MS).toISOString(), absolute.toISOString(), new Date(now).toISOString(), ua, new Date(now).toISOString()],
   );
   (await cookies()).set(SESSION_COOKIE, token, cookieOptions(absolute));
+  if (membership) await markActive(membership.userId, now);
   // Opportunistic cleanup of expired sessions.
   await db().run("DELETE FROM sessions WHERE absolute_expires_at < ? OR expires_at < ?", [new Date(now).toISOString(), new Date(now).toISOString()]);
 }
@@ -67,6 +73,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   }
   if (now - new Date(row.last_seen_at).getTime() > TOUCH_MS) {
     await db().run("UPDATE sessions SET last_seen_at = ?, expires_at = LEAST(?::timestamptz, absolute_expires_at) WHERE id = ?", [new Date(now).toISOString(), new Date(now + IDLE_MS).toISOString(), id]);
+    if (row.user_id) await markActive(row.user_id, now);
   }
   const ctx = row.user_id ? await ctxForUser(row.user_id) : null;
   if (ctx && ctx.accountId !== row.account_id) return null;
@@ -116,6 +123,7 @@ export async function selectMembership(session: Session, userId: string): Promis
   const ctx = await ctxForUser(userId);
   if (!ctx || ctx.accountId !== session.account.id) throw new Error("You are not an active member of that organization.");
   await db().run("UPDATE sessions SET user_id = ?, org_id = ? WHERE id = ?", [ctx.userId, ctx.orgId, session.id]);
+  await markActive(ctx.userId, Date.now());
   return ctx;
 }
 

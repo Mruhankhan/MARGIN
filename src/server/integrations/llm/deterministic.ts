@@ -23,8 +23,10 @@ export function classifyDeterministic(command: string): IntentResult {
   else if (/compare|proposal|quotes?\b|bids?/.test(c)) intent = "compare_proposals";
   else if (/reliab|on[- ]time|deliver(y|ies) (performance|reliability)/.test(c) && /supplier/.test(c)) intent = "find_reliable_suppliers";
   else if (/find|discover|source|qualified|suppliers? for/.test(c)) intent = "find_suppliers";
-  const category = CATEGORY_WORDS.find(([re]) => re.test(command))?.[1] ?? null;
   const supplierMatch = command.match(/with ([A-Z][\w&.]*(?: [A-Z][\w&.]*)*)/) ?? command.match(/supplier ([A-Z0-9][\w]*)/i);
+  // A supplier's name can contain a category word ("Apex Components"), so look for the category in the rest of the command.
+  const rest = supplierMatch ? command.replace(supplierMatch[1], " ") : command;
+  const category = CATEGORY_WORDS.find(([re]) => re.test(rest))?.[1] ?? null;
   const qty = command.match(/\b(\d{1,3}(?:,\d{3})*|\d+)\s+(?:qualified\s+)?(?:suppliers?|units?)/i);
   const days = command.match(/(\d{1,3})\s*days/i);
   const labels: Record<Intent, string> = {

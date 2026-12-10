@@ -1865,3 +1865,42 @@ a.chip:hover,
 .panel-body:has(> .table) {
   overflow-x: auto;
 }
+
+/* Touch: controls and links that sit in dense rows get a hit area people can tap (about 44px where space allows). */
+@media (pointer: coarse) {
+  .table th button {
+    min-height: 44px;
+  }
+  .page-crumb a {
+    display: inline-block;
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 20px;
+    height: 20px;
+  }
+  .table td a.link,
+  .table td a.cell-main,
+  .table td a.link-quiet {
+    display: inline-block;
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+  .tab {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: flex-end;
+  }
+}
+
+/* Tabs that don't fit scroll sideways: a fade on the side with more tabs says so.
+   The paper-coloured covers scroll with the content, so each fade disappears at its end. */
+.tabs {
+  background:
+    linear-gradient(to right, var(--paper) 30%, transparent) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--paper) 30%, transparent) right center / 32px 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 14%, transparent), transparent) left center / 16px 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--ink) 14%, transparent), transparent) right center / 16px 100% no-repeat scroll;
+}

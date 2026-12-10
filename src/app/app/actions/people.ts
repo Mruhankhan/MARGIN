@@ -6,6 +6,7 @@ import { completeOnboarding, updateOrganizationProfile } from "@/server/services
 import { sendInvitationEmail } from "@/server/services/mail";
 import { rateLimit } from "@/server/security/rate-limit";
 import { run, str, type ActionResult } from "./result";
+import { assertCan } from "@/server/services/context";
 
 async function deliver(ctx: Parameters<typeof sendInvitationEmail>[0], email: string, token: string, expiresAt: string) {
   const link = `${appUrl()}/invite/${token}`;
@@ -18,6 +19,8 @@ async function deliver(ctx: Parameters<typeof sendInvitationEmail>[0], email: st
 
 export async function inviteMemberAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   return run(async (ctx) => {
+    // Permission first, so someone without it is told so rather than spending the invitation allowance.
+    assertCan(ctx, "members.manage");
     await rateLimit(`invite:${ctx.userId}`, 30, 3600);
     const email = str(fd, "email");
     const inv = await inviteMember(ctx, { email, role: str(fd, "role"), approvalLimit: str(fd, "approvalLimit") || 0, title: str(fd, "title") });
@@ -28,6 +31,8 @@ export async function inviteMemberAction(_: ActionResult | null, fd: FormData): 
 
 export async function renewInvitationAction(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   return run(async (ctx) => {
+    // Permission first, so someone without it is told so rather than spending the invitation allowance.
+    assertCan(ctx, "members.manage");
     await rateLimit(`invite:${ctx.userId}`, 30, 3600);
     const inv = await renewInvitation(ctx, str(fd, "id"));
     return deliver(ctx, str(fd, "email"), inv.token, inv.expiresAt);

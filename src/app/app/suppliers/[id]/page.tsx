@@ -316,8 +316,8 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                           <tr key={p.period}>
                             <td>{p.period}</td>
                             <td className="r tnum">{p.orders}</td>
-                            <td className="r tnum">{pct(p.on_time_rate, 0)}</td>
-                            <td className="r tnum">{pct(p.defect_rate, 1)}</td>
+                            <td className="r tnum">{p.orders ? pct(p.on_time_rate, 0) : <span className="muted">No orders</span>}</td>
+                            <td className="r tnum">{p.orders ? pct(p.defect_rate, 1) : <span className="muted">No orders</span>}</td>
                             <td className="r tnum">{p.responsiveness_hours != null ? `${p.responsiveness_hours} h` : <span className="muted">Not available</span>}</td>
                           </tr>
                         ))}
@@ -371,7 +371,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                                     </label>
                                     <label className="field">
                                       <span className="field-label">Quantity received</span>
-                                      <input className="input" type="number" name="quantity" min="0" step="any" required />
+                                      <input className="input" type="number" name="quantity" min="0.001" step="any" required />
                                     </label>
                                     <label className="field">
                                       <span className="field-label">Defective units</span>
@@ -408,11 +408,11 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                         <div className="sup-pair">
                           <label className="field">
                             <span className="field-label">Quantity</span>
-                            <input className="input" type="number" name="quantity" min="0" step="any" required />
+                            <input className="input" type="number" name="quantity" min="0.001" step="any" required />
                           </label>
                           <label className="field">
                             <span className="field-label">Unit price (USD)</span>
-                            <input className="input" type="number" name="unitPrice" min="0" step="any" required />
+                            <input className="input" type="number" name="unitPrice" min="0.0001" step="any" required />
                           </label>
                         </div>
                         <div className="sup-pair">

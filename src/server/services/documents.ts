@@ -29,7 +29,10 @@ export function detectDocumentKind(bytes: Uint8Array): DocumentKind | null {
   }
   try {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return /[\u0000-\u0008\u000b\u000e-\u001f]/.test(text) ? null : "txt";
+    if (/[\u0000-\u0008\u000b\u000e-\u001f]/.test(text)) return null;
+    // Markup (an SVG, a web page) is text too, but it isn't a document people mean to store as plain text.
+    if (/^\s*<(\?xml|svg|!doctype|html)\b/i.test(text.replace(/^\uFEFF/, ""))) return null;
+    return "txt";
   } catch {
     return null;
   }

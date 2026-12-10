@@ -16,7 +16,7 @@ import { authorize, contractValue, type CommercialTerms, type NegotiationLimits,
 import { scanUntrustedText, senderVerified, type SecurityFlag } from "@/server/domain/security";
 import { llm } from "@/server/integrations/llm";
 import { sendEmail } from "./mail";
-import { assertCan, can, type Ctx, ForbiddenError, NotFoundError, ValidationError } from "./context";
+import { assertCan, can, type Ctx, ForbiddenError, NotFoundError, ValidationError, invalidInput } from "./context";
 import { recordAudit } from "./audit";
 import { notify, notifyPermission } from "./notifications";
 import { getPolicy } from "./policies";
@@ -218,7 +218,7 @@ export const NegotiationInput = z
 export async function createNegotiation(ctx: Ctx, input: unknown): Promise<string> {
   assertCan(ctx, "negotiations.manage");
   const parsed = NegotiationInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   const policy = await getPolicy(ctx.orgId);
   if (policy.maxUnitPrice != null && v.maxPrice > policy.maxUnitPrice) throw new ValidationError(`Maximum price exceeds the organization ceiling of $${policy.maxUnitPrice}.`);
@@ -431,7 +431,7 @@ export const SupplierResponseInput = z.object({
 export async function recordSupplierResponse(ctx: Ctx, id: string, input: unknown, opts: { inboundEmailId?: string } = {}) {
   assertCan(ctx, "negotiations.manage");
   const parsed = SupplierResponseInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   const n = await load(ctx, id);
   if (!["awaiting_supplier", "active"].includes(n.status)) throw new ValidationError(`A supplier response can't be recorded while the negotiation is ${n.status.replace(/_/g, " ")}.`);

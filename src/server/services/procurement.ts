@@ -8,7 +8,7 @@ import { findDuplicates, scanUntrustedText } from "@/server/domain/security";
 import { compareQuotes, comparisonSummary, type ComparedQuote, type QuoteInput } from "@/server/domain/comparison";
 import { llm } from "@/server/integrations/llm";
 import { sendEmail } from "./mail";
-import { assertCan, can, type Ctx, ForbiddenError, NotFoundError, ValidationError } from "./context";
+import { assertCan, can, type Ctx, ForbiddenError, NotFoundError, ValidationError, invalidInput } from "./context";
 import { recordAudit } from "./audit";
 import { addEvent } from "./suppliers";
 import { getPolicy } from "./policies";
@@ -122,7 +122,7 @@ async function routeRequest(ctx: Ctx, id: string, reference: string, title: stri
 export async function createRequest(ctx: Ctx, input: unknown): Promise<string> {
   assertCan(ctx, "requests.create");
   const parsed = RequestInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const r = parsed.data;
   const now = new Date().toISOString();
   const existing = await db().all<{ id: string; title: string; reference: string; category: string; quantity: number; created_at: string }>(
@@ -196,7 +196,7 @@ export const EDITABLE_REQUEST_STATUSES = ["pending_approval", "approved", "rejec
 export async function updateRequest(ctx: Ctx, id: string, input: unknown): Promise<{ rerouted: boolean; status: string }> {
   assertCan(ctx, "requests.create");
   const parsed = RequestInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const n = parsed.data;
   const value = requestValue({ quantity: n.quantity, estimated_unit_price: n.estimatedUnitPrice, budget_total: n.budgetTotal });
   if (value == null) throw new ValidationError("Enter an estimated unit price or a budget, so the request can be routed for approval.");
@@ -430,7 +430,7 @@ const nz = (v: number | "" | undefined) => (v === "" || v === undefined ? null :
 export async function recordQuotation(ctx: Ctx, eventId: string, input: unknown) {
   assertCan(ctx, "sourcing.manage");
   const parsed = QuoteInputSchema.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const q = parsed.data;
   const { event } = await getEvent(ctx, eventId);
   if (event.status === "cancelled" || event.status === "awarded") throw new ValidationError(`This event is ${event.status}, so it can't take new proposals.`);

@@ -204,7 +204,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                     </label>
                     <label className="field">
                       <span className="field-label">Quantity received</span>
-                      <input className="input" name="quantity" type="number" min="0" step="any" required defaultValue={remaining || undefined} inputMode="decimal" />
+                      <input className="input" name="quantity" type="number" min="0.001" step="any" required defaultValue={remaining || undefined} inputMode="decimal" />
                     </label>
                     <label className="field">
                       <span className="field-label">Defective units</span>

@@ -3,7 +3,7 @@ import { db, json } from "@/server/db/client";
 import type { AuthorityLevel, ClauseKey, OrgPolicy } from "@/server/domain/policy";
 import { PROHIBITABLE_CLAUSES } from "@/server/domain/policy";
 import { DEFAULT_WEIGHTS, type ScoringFactor } from "@/server/domain/scoring";
-import { assertCan, type Ctx, ValidationError } from "./context";
+import { assertCan, type Ctx, invalidInput } from "./context";
 import { recordAudit } from "./audit";
 import { notify } from "./notifications";
 
@@ -83,7 +83,7 @@ export type PolicyInputT = z.infer<typeof PolicyInput>;
 export async function updatePolicy(ctx: Ctx, input: unknown): Promise<PolicyView> {
   assertCan(ctx, "policies.manage");
   const parsed = PolicyInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+  if (!parsed.success) throw invalidInput(parsed.error);
   const p = parsed.data;
   const before = await getPolicy(ctx.orgId);
   await db().run(

@@ -94,7 +94,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
                       <td>
                         <Badge tone={statusTone(m.status)}>{m.status === "active" ? "Active" : m.status === "suspended" ? "Suspended" : "Removed"}</Badge>
                       </td>
-                      <td className="small ink2">{m.last_active_at ? relative(m.last_active_at) : "Never signed in"}</td>
+                      <td className="small ink2">{m.last_active_at ? relative(m.last_active_at) : m.signed_in ? "Not recorded yet" : "Never signed in"}</td>
                     </tr>
                   ))}
                 </tbody>

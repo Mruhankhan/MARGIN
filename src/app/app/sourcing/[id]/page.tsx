@@ -147,11 +147,11 @@ export default async function SourcingEventPage({ params }: { params: Promise<{ 
                 </label>
                 <label className="field">
                   <span className="field-label">Unit price (USD)</span>
-                  <input className="input" name="unitPrice" type="number" step="0.01" min="0" />
+                  <input className="input" name="unitPrice" type="number" step="0.01" min="0.01" />
                 </label>
                 <label className="field">
                   <span className="field-label">Quantity quoted</span>
-                  <input className="input" name="quantity" type="number" min="0" />
+                  <input className="input" name="quantity" type="number" min="0.001" step="any" />
                 </label>
                 <label className="field">
                   <span className="field-label">Shipping (total)</span>

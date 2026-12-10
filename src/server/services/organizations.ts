@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db, json } from "@/server/db/client";
 import { newId } from "@/shared/ids";
 import { DEFAULT_WEIGHTS } from "@/server/domain/scoring";
-import { assertCan, ValidationError, type Ctx } from "./context";
+import { assertCan, ValidationError, invalidInput, type Ctx } from "./context";
 import { recordAudit } from "./audit";
 import { getAccount } from "./identity";
 
@@ -53,7 +53,7 @@ export const OrganizationInput = OrganizationFields
  */
 export async function createOrganization(accountId: string, input: unknown): Promise<{ orgId: string; userId: string }> {
   const parsed = OrganizationInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   const account = await getAccount(accountId);
   if (!account) throw new ValidationError("Your sign-in has expired. Sign in again.");
@@ -98,7 +98,7 @@ const ProfileInput = OrganizationFields.pick({ name: true, industry: true, compa
 export async function updateOrganizationProfile(ctx: Ctx, input: unknown) {
   assertCan(ctx, "policies.manage");
   const parsed = ProfileInput.safeParse(input);
-  if (!parsed.success) throw new ValidationError(parsed.error.issues[0].message);
+  if (!parsed.success) throw invalidInput(parsed.error);
   const v = parsed.data;
   await db().run("UPDATE organizations SET name = ?, industry = ?, company_size = ?, country = ?, website = ? WHERE id = ?", [v.name, v.industry, v.companySize, v.country, v.website, ctx.orgId]);
   await recordAudit({ orgId: ctx.orgId, actor: { type: "user", ctx }, action: "organization.profile_updated", entityType: "organization", entityId: ctx.orgId, authorization: "permission:policies.manage", result: "success" });

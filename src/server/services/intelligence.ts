@@ -158,7 +158,8 @@ export async function performanceOverview(ctx: Ctx) {
       onTime: recentOnTime,
       onTimeChange: recentOnTime != null && priorOnTime != null ? round2(recentOnTime - priorOnTime) : null,
       defectRate: avg(last3, "defect_rate"),
-      responsiveness: last3.length ? last3.reduce((a, x) => a + (x.responsiveness_hours ?? 0), 0) / last3.length : null,
+      // Average only the periods that recorded a response time; a missing one is unknown, not zero hours.
+      responsiveness: ((xs) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null))(last3.map((x) => x.responsiveness_hours).filter((h): h is number => h != null)),
       lateDeliveries: d?.late ?? 0,
       deliveries: d?.total ?? 0,
       avgDaysLate: d?.avg_late ?? null,

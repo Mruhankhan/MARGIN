@@ -94,7 +94,7 @@ export default async function NewNegotiationPage({ searchParams }: { searchParam
               </label>
               <label className="field">
                 <span className="field-label">Target price</span>
-                <input className="input" name="targetPrice" type="number" step="0.01" min="0" required />
+                <input className="input" name="targetPrice" type="number" step="0.01" min="0.01" required />
               </label>
               <label className="field">
                 <span className="field-label">Maximum authorized price</span>

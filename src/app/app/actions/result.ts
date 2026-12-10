@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { requireCtx } from "@/server/auth/session";
 import { ForbiddenError, NotFoundError, ValidationError, type Ctx } from "@/server/services/context";
 import { InvalidTransitionError } from "@/server/domain/negotiation";
@@ -31,6 +32,10 @@ export async function run(fn: (ctx: Ctx) => Out | Promise<Out>, revalidate: stri
     if (typeof out === "string") return { ok: true, message: out };
     if (!out?.redirect) return { ok: true, ...(out ?? {}) };
     goTo = out.redirect;
+    if (out.message) {
+      // The page changes, so the confirmation travels in a short-lived cookie the app shell shows once.
+      (await cookies()).set("margin_flash", encodeURIComponent(out.message), { path: "/", maxAge: 30, sameSite: "lax", secure: process.env.NODE_ENV === "production", httpOnly: false });
+    }
   } catch (err) {
     if (err instanceof ForbiddenError || err instanceof ValidationError || err instanceof NotFoundError || err instanceof InvalidTransitionError || err instanceof RateLimitError || err instanceof InvitationError) {
       return { ok: false, error: err.message };
@@ -46,10 +51,14 @@ export async function run(fn: (ctx: Ctx) => Out | Promise<Out>, revalidate: stri
   redirect(goTo as string);
 }
 
-export const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+export const str = (fd: FormData, k: string) => {
+  // An action posted without form data (a malformed or hand-made request) reads as empty fields, so validation refuses it.
+  if (typeof (fd as { get?: unknown })?.get !== "function") return "";
+  return String(fd.get(k) ?? "").trim();
+};
 export const opt = (fd: FormData, k: string) => {
   const v = str(fd, k);
   return v === "" ? undefined : v;
 };
-export const list = (fd: FormData, k: string) => fd.getAll(k).map(String).map((s) => s.trim()).filter(Boolean);
-export const bool = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";
+export const list = (fd: FormData, k: string) => (typeof (fd as { getAll?: unknown })?.getAll === "function" ? fd.getAll(k) : []).map(String).map((s) => s.trim()).filter(Boolean);
+export const bool = (fd: FormData, k: string) => str(fd, k) === "on" || str(fd, k) === "true";

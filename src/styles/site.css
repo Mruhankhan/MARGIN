@@ -76,7 +76,8 @@
 .site-nav .btn {
   height: 40px;
 }
-.site-menu {
+.site-menu,
+.site-links .site-menu-only {
   display: none;
 }
 @media (max-width: 60rem) {
@@ -94,6 +95,9 @@
     padding: var(--space-md) var(--gutter) var(--space-lg);
     border-bottom: 1px solid var(--line);
     gap: var(--space-xs);
+  }
+  .site-nav[data-open="true"] .site-links .site-menu-only {
+    display: block;
   }
   .site-nav[data-open="true"] .site-links a {
     font-size: var(--text-md);

@@ -4,6 +4,7 @@ import { createContext, startTransition, useActionState, useContext, useEffect, 
 import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { ActionResult } from "@/app/app/actions/result";
+import { flash } from "./flash";
 
 type Action = (prev: ActionResult | null, fd: FormData) => Promise<ActionResult>;
 
@@ -40,6 +41,19 @@ export function ActionForm({
     if (state?.ok && (resetOnSuccess ?? true)) ref.current?.reset();
     if (state?.ok && state.redirect) router.push(state.redirect);
   }, [state, resetOnSuccess, router]);
+  // A success often closes the form that showed it (a panel that disappears once done).
+  // If that happens, hand the confirmation to the page-level notice so it isn't lost.
+  const lastSuccess = useRef<{ message: string; at: number } | null>(null);
+  useEffect(() => {
+    lastSuccess.current = showMessage && state?.ok && state.message && !state.redirect ? { message: state.message, at: Date.now() } : null;
+  }, [state, showMessage]);
+  useEffect(
+    () => () => {
+      const last = lastSuccess.current;
+      if (last && Date.now() - last.at < 10_000) flash(last.message);
+    },
+    [],
+  );
   return (
     <form
       ref={ref}

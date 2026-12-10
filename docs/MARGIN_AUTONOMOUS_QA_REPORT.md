@@ -161,26 +161,25 @@ The commit lists them. The main areas are:
 
 ## 12. Unresolved or partly resolved
 
-- **Validation wording (AUTH-5, HUM-5, NAV-8, BE-11):** some validation messages are still the library's wording, without the field name. Many common ones were rewritten.
-- **"Last active" (AUTH-7):** People shows "Never signed in" for members whose sessions ended.
+**Fixed in the follow-up round** (`tests/qa-polish.test.ts`, the full unit suite on PGlite and PostgreSQL, and e2e 62/62):
+- **Validation wording (AUTH-5, HUM-5, NAV-8, BE-11):** schema messages are rewritten in plain language and name the field (up to three problems at once). Price and quantity fields now carry the server's minimums in the browser, and an action posted without form data is refused as invalid instead of logging an error.
+- **"Last active" (AUTH-7):** it is now kept on the membership (migration 0005), so it survives sign-out.
+- **Invitation link box (AUTH-13):** laid out in one column, at full width.
+- **Success notices (CORE-5):** a confirmation whose form closes, or whose action moves to another page, now appears as a page-level notice.
+- **Supplier performance (CORE-13):** periods with no orders say "No orders"; a missing response time is left out of the average instead of counting as 0 h; no deliveries reads "No deliveries".
+- **Ask Margin (CORE-19):** the category is read from the command without the supplier's name.
+- **Approvals with no amount:** finance and other non-admin approvers see Approve disabled, with the reason.
+- **Touch targets (DES-20, RESP-9):** on touch screens, sort headers, breadcrumbs, table links and tabs have a hit area of about 44px, and checkboxes are 20px.
+- **Supplier tabs on phones (RESP-11):** a fade marks the side with more tabs.
+- **Marketing mobile menu (HUM-10):** it has Sign in, and Escape closes it and returns focus to the button.
+- **Suppliers list (BE-8):** facts load in one query.
+- **Security minors:** organization-wide notifications are read per person; the invitation permission is checked before the rate limit; SVG and HTML files are refused instead of being stored as text.
+
+**Still open:**
 - **Cross-origin server actions (AUTH-11, SEC-7.4):** they return 500 and log at error level. This is the framework's behaviour; the request is still refused.
-- **Invitation link box (AUTH-13):** cramped in the People side panel.
-- **Success notices (CORE-5):** the notice is lost when a form disappears after success (for example verify, delete, cancel).
-- **Supplier performance (CORE-13):** shows "0 of 0 late" and "0 h" response when there's no data.
-- **Ask Margin (CORE-19):** a supplier name containing a category word is read as the category.
-- **Messages and approvals (CORE, noted):**
-  - messages returned with a redirect aren't shown;
-  - finance sees an enabled Approve button on approvals with no amount, which only an administrator may decide (the server enforces this).
-- **Guided tour (DES-12):** the spotlight cuts tall targets through a control. On phones the example illustration is now hidden.
-- **Touch targets (DES-20, RESP-9):** below 44px in places (sortable headers raised to 24px).
-- **Supplier tabs on phones (RESP-11):** scroll sideways with no visual hint.
-- **Marketing mobile menu (HUM-10):** no "Sign in" and no Escape. The public homepage was deliberately left unchanged.
+- **Guided tour (DES-12):** the spotlight cuts tall targets through a control.
 - **Gmail with the stand-in provider (HUM-15):** connect leads to the real Google. This is the QA environment, not production.
-- **Suppliers list (BE-8):** still loads facts per supplier (N+1); indexes were added for orders and sessions.
-- **Security minors:**
-  - marking an organization-wide notification read marks it for everyone;
-  - the invitation rate limit runs before the permission check;
-  - an SVG upload's message names the original file (it is stored as text).
+- **Some no-op actions report success** (for example saving unchanged settings).
 - **From the previous audit:** approval emails (P-M9) and server-side pagination (P-M10).
 - **Not tested:** Firefox and Safari (not installed in this environment), and the real Google, Microsoft, Anthropic and OpenCorporates APIs.
 
